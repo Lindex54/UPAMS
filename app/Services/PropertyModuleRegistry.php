@@ -47,6 +47,12 @@ class PropertyModuleRegistry
         return array_keys(self::MODULES);
     }
 
+    /** @return list<string> */
+    public function propertyCategoryNames(): array
+    {
+        return array_values(array_unique(array_filter(array_column(self::MODULES, 'category'))));
+    }
+
     /** @return array<string, mixed> */
     public function configuration(string $module): array
     {

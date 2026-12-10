@@ -17,6 +17,8 @@ use App\Http\Controllers\Governance\ApprovalController;
 use App\Http\Controllers\Governance\AuditTrailController;
 use App\Http\Controllers\Governance\NotificationController;
 use App\Http\Controllers\Governance\ReportController;
+use App\Http\Controllers\Operations\AssetAllocationController;
+use App\Http\Controllers\Operations\ReturnedAssetAllocationController;
 use App\Http\Controllers\Technician\ActivityController as TechnicianActivityController;
 use App\Http\Controllers\Technician\ComputerLabController as TechnicianComputerLabController;
 use App\Http\Controllers\Technician\DashboardController as TechnicianDashboardController;
@@ -103,6 +105,15 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/audit-trail/export', [AuditTrailController::class, 'export'])->name('audit-trail.export');
         Route::get('/audit-trail/{auditLog}', [AuditTrailController::class, 'show'])->name('audit-trail.show');
         Route::get('/audit-trail', [AuditTrailController::class, 'index'])->name('audit-trail.index');
+
+        Route::prefix('lendings')->name('operations.lendings.')->group(function (): void {
+            Route::get('/', [AssetAllocationController::class, 'index'])->name('index');
+            Route::get('/create', [AssetAllocationController::class, 'create'])->name('create');
+            Route::post('/', [AssetAllocationController::class, 'store'])->name('store');
+            Route::get('/{assetAllocation}/image', [AssetAllocationController::class, 'image'])->name('image');
+            Route::patch('/{assetAllocation}/returned', ReturnedAssetAllocationController::class)->name('returned');
+            Route::get('/{assetAllocation}', [AssetAllocationController::class, 'show'])->name('show');
+        });
 
         $functionalPropertyModules = [
             'assets',

@@ -22,6 +22,7 @@ class DatabaseSeeder extends Seeder
             AssetCategorySeeder::class,
             AssetTypeSeeder::class,
             IctAssetTypeSeeder::class,
+            DemoDataSeeder::class,
             NotificationTemplateSeeder::class,
         ]);
 

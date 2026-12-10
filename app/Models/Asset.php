@@ -81,6 +81,23 @@ class Asset extends Model
         return $this->hasMany(Document::class);
     }
 
+    public function allocations(): HasMany
+    {
+        return $this->hasMany(AssetAllocation::class);
+    }
+
+    public function activeAllocations(): HasMany
+    {
+        return $this->allocations()->where('status', AssetAllocation::STATUS_ACTIVE);
+    }
+
+    public function totalLandAcres(): ?float
+    {
+        $area = $this->specifications['area_acres'] ?? null;
+
+        return is_numeric($area) ? (float) $area : null;
+    }
+
     public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');

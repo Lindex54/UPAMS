@@ -4,10 +4,12 @@ namespace App\Http\Controllers\Finance;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreInvoiceRequest;
+use App\Models\Asset;
 use App\Models\Beneficiary;
 use App\Models\Campus;
 use App\Models\Invoice;
 use App\Services\BillingService;
+use App\Services\PropertyModuleRegistry;
 use App\Support\CsvExporter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -17,7 +19,10 @@ use Illuminate\View\View;
 
 class InvoiceController extends Controller
 {
-    public function __construct(private readonly BillingService $billing) {}
+    public function __construct(
+        private readonly BillingService $billing,
+        private readonly PropertyModuleRegistry $propertyRegistry,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -83,7 +88,26 @@ class InvoiceController extends Controller
 
     private function formView(Invoice $invoice): View
     {
-        return view('admin.invoices.form', ['invoice' => $invoice, 'beneficiaries' => Beneficiary::query()->orderBy('full_name_organization')->get(), 'campuses' => Campus::query()->orderBy('name')->get()]);
+        $propertyCategoryNames = $this->propertyRegistry->propertyCategoryNames();
+        $availableRecords = Asset::query()
+            ->select(['id', 'reference', 'name', 'campus_id', 'asset_category_id'])
+            ->with(['campus:id,name', 'category:id,name'])
+            ->where('status', 'Active')
+            ->where('operational_status', 'Operational')
+            ->orderBy('name')
+            ->get();
+
+        return view('admin.invoices.form', [
+            'invoice' => $invoice,
+            'beneficiaries' => Beneficiary::query()->orderBy('full_name_organization')->get(),
+            'campuses' => Campus::query()->orderBy('name')->get(),
+            'properties' => $availableRecords->filter(
+                fn (Asset $asset): bool => in_array($asset->category?->name, $propertyCategoryNames, true),
+            ),
+            'assets' => $availableRecords->reject(
+                fn (Asset $asset): bool => in_array($asset->category?->name, $propertyCategoryNames, true),
+            ),
+        ]);
     }
 
     private function filteredQuery(Request $request): Builder

@@ -12,6 +12,7 @@
             ['label' => 'Agricultural Property', 'href' => route('asset-management.agricultural-property.index'), 'pattern' => 'agricultural-property*'],
         ]],
         ['label' => 'Campus Operations', 'items' => [
+            ['label' => 'Property & Asset Lending', 'href' => route('operations.lendings.index'), 'pattern' => 'operations.lendings.*', 'route' => true],
             ['label' => 'Agreements & Allocations', 'href' => route('operations.agreements.index'), 'pattern' => 'agreements*'],
             ['label' => 'Tenants/Beneficiaries', 'href' => route('operations.beneficiaries.index'), 'pattern' => 'beneficiaries*'],
             ['label' => 'Inspections', 'href' => route('operations.inspections.index'), 'pattern' => 'inspections*'],

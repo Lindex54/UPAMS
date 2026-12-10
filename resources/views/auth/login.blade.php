@@ -20,9 +20,7 @@
 
             <div class="my-auto w-full max-w-2xl py-16">
                 <h1 class="text-[clamp(1.875rem,3vw,3.75rem)] font-semibold leading-[1.14] tracking-tight text-white">
-                    <span class="block whitespace-nowrap">University Property and</span>
-                    <span class="block whitespace-nowrap">Asset Management System</span>
-                    <span class="block whitespace-nowrap">(Property Management)</span>
+                    <span class="block whitespace-nowrap">Property Management System</span>
                 </h1>
             </div>
 

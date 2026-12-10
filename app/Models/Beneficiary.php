@@ -62,6 +62,11 @@ class Beneficiary extends Model
         return $this->hasMany(BeneficiaryDocument::class)->latest();
     }
 
+    public function assetAllocations(): HasMany
+    {
+        return $this->hasMany(AssetAllocation::class);
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');

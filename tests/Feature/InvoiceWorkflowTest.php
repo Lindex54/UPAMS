@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\Asset;
+use App\Models\AssetCategory;
 use App\Models\Beneficiary;
 use App\Models\Campus;
 use App\Models\Invoice;
@@ -79,6 +81,82 @@ class InvoiceWorkflowTest extends TestCase
         $this->actingAs(User::factory()->create())->post(route('billing.store'), $this->invoicePayload())->assertForbidden();
     }
 
+    public function test_invoice_form_lists_only_available_property_and_asset_records_without_optional_labels(): void
+    {
+        $administrator = $this->userWithRole('System Administrator');
+        $campus = Campus::factory()->create();
+        $propertyCategory = AssetCategory::factory()->create(['name' => 'Buildings & Spaces']);
+        $assetCategory = AssetCategory::factory()->create(['name' => 'Office Equipment']);
+        Asset::factory()->create([
+            'reference' => 'BLD-AVAILABLE',
+            'name' => 'Available Administration Block',
+            'campus_id' => $campus->id,
+            'asset_category_id' => $propertyCategory->id,
+            'status' => 'Active',
+            'operational_status' => 'Operational',
+        ]);
+        Asset::factory()->create([
+            'reference' => 'AST-AVAILABLE',
+            'name' => 'Available Office Printer',
+            'campus_id' => $campus->id,
+            'asset_category_id' => $assetCategory->id,
+            'status' => 'Active',
+            'operational_status' => 'Operational',
+        ]);
+        Asset::factory()->create([
+            'reference' => 'BLD-INACTIVE',
+            'campus_id' => $campus->id,
+            'asset_category_id' => $propertyCategory->id,
+            'status' => 'Inactive',
+            'operational_status' => 'Operational',
+        ]);
+        Asset::factory()->create([
+            'reference' => 'AST-FAULTY',
+            'campus_id' => $campus->id,
+            'asset_category_id' => $assetCategory->id,
+            'status' => 'Active',
+            'operational_status' => 'Faulty',
+        ]);
+
+        $response = $this->actingAs($administrator)->get(route('billing.create'));
+
+        $response->assertSee('BLD-AVAILABLE')
+            ->assertSee('AST-AVAILABLE')
+            ->assertDontSee('BLD-INACTIVE')
+            ->assertDontSee('AST-FAULTY')
+            ->assertDontSee('(optional)');
+    }
+
+    public function test_invoice_rejects_property_and_asset_references_that_are_not_available_at_the_selected_campus(): void
+    {
+        $administrator = $this->userWithRole('System Administrator');
+        $selectedCampus = Campus::factory()->create();
+        $otherCampus = Campus::factory()->create();
+        $propertyCategory = AssetCategory::factory()->create(['name' => 'Buildings & Spaces']);
+        $assetCategory = AssetCategory::factory()->create(['name' => 'Office Equipment']);
+        $otherCampusProperty = Asset::factory()->create([
+            'campus_id' => $otherCampus->id,
+            'asset_category_id' => $propertyCategory->id,
+            'status' => 'Active',
+            'operational_status' => 'Operational',
+        ]);
+        $inactiveAsset = Asset::factory()->create([
+            'campus_id' => $selectedCampus->id,
+            'asset_category_id' => $assetCategory->id,
+            'status' => 'Inactive',
+            'operational_status' => 'Operational',
+        ]);
+
+        $response = $this->actingAs($administrator)->post(route('billing.store'), $this->invoicePayload([
+            'campus_id' => $selectedCampus->id,
+            'property_reference' => $otherCampusProperty->reference,
+            'asset_reference' => $inactiveAsset->reference,
+        ]));
+
+        $response->assertSessionHasErrors(['property_reference', 'asset_reference']);
+        $this->assertDatabaseCount('invoices', 0);
+    }
+
     public function test_draft_invoice_remains_fully_editable(): void
     {
         $officer = $this->userWithRole('Finance Officer');
@@ -106,12 +184,20 @@ class InvoiceWorkflowTest extends TestCase
     {
         $officer = $this->userWithRole('Finance Officer');
         $invoice = Invoice::factory()->create(['subtotal' => 100000, 'total_amount' => 100000]);
+        $officer->update(['campus_id' => $invoice->campus_id]);
+        $property = Asset::factory()->create([
+            'reference' => 'COM-0214',
+            'campus_id' => $invoice->campus_id,
+            'asset_category_id' => AssetCategory::factory()->create(['name' => 'Commercial Property'])->id,
+            'status' => 'Active',
+            'operational_status' => 'Operational',
+        ]);
 
         $this->actingAs($officer)->get(route('billing.edit', $invoice))->assertOk()->assertSee('financial terms are locked');
 
         $this->actingAs($officer)->put(route('billing.update', $invoice), [
             'description' => 'Rent for Shop 4, Main Campus (corrected wording)',
-            'property_reference' => 'COM-0214',
+            'property_reference' => $property->reference,
         ])->assertSessionHasNoErrors();
 
         $invoice->refresh();
