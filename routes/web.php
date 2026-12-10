@@ -71,6 +71,7 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/gis-map', GisMapController::class)->name('gis.index');
 
         Route::get('/billing/export', [InvoiceController::class, 'export'])->name('billing.export');
+        Route::get('/billing/{invoice}/print', [InvoiceController::class, 'printable'])->name('billing.print');
         Route::patch('/billing/{invoice}/archive', [InvoiceController::class, 'archive'])->name('billing.archive');
         Route::resource('billing', InvoiceController::class)->parameters(['billing' => 'invoice'])->except(['destroy']);
 

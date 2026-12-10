@@ -169,6 +169,87 @@ class InvoiceWorkflowTest extends TestCase
         $this->assertSame('Draft', $invoice->status);
     }
 
+    public function test_invoice_form_offers_clear_draft_and_issue_actions(): void
+    {
+        $administrator = $this->userWithRole('System Administrator');
+
+        $this->actingAs($administrator)->get(route('billing.create'))
+            ->assertSee('Save draft for later')
+            ->assertSee('name="status" value="Draft"', false)
+            ->assertSee('name="status" value="Issued"', false);
+    }
+
+    public function test_invoice_can_be_saved_as_a_draft_for_later(): void
+    {
+        $administrator = $this->userWithRole('System Administrator');
+
+        $response = $this->actingAs($administrator)->post(route('billing.store'), $this->invoicePayload([
+            'status' => 'Draft',
+        ]));
+
+        $invoice = Invoice::query()->sole();
+        $response->assertRedirect(route('billing.show', $invoice))
+            ->assertSessionHas('success', "Draft {$invoice->reference} saved for later.");
+        $this->assertSame('Draft', $invoice->status);
+        $this->assertMatchesRegularExpression('/^INV-\d{8}-[A-Z0-9]{6}$/', $invoice->reference);
+    }
+
+    public function test_saved_draft_can_be_issued_later_with_the_same_reference(): void
+    {
+        $administrator = $this->userWithRole('System Administrator');
+        $invoice = Invoice::factory()->create(['status' => 'Draft']);
+        $reference = $invoice->reference;
+
+        $response = $this->actingAs($administrator)->put(route('billing.update', $invoice), $this->invoicePayload([
+            'status' => 'Issued',
+        ]));
+
+        $response->assertRedirect(route('billing.show', $invoice))
+            ->assertSessionHas('success', "Invoice {$reference} issued successfully.");
+        $this->assertSame('Issued', $invoice->refresh()->status);
+        $this->assertSame($reference, $invoice->reference);
+    }
+
+    public function test_printable_invoice_is_a_compact_receipt_with_reference_person_and_amount(): void
+    {
+        $administrator = $this->userWithRole('System Administrator');
+        $beneficiary = Beneficiary::factory()->create([
+            'full_name_organization' => 'Amina Nansubuga',
+        ]);
+        $invoice = Invoice::factory()->for($beneficiary)->create([
+            'reference' => 'INV-20261210-ABC123',
+            'description' => 'December office rent',
+            'subtotal' => 250000,
+            'tax_amount' => 0,
+            'total_amount' => 250000,
+        ]);
+
+        $this->actingAs($administrator)->get(route('billing.print', $invoice))
+            ->assertSee('INV-20261210-ABC123')
+            ->assertSee('Amina Nansubuga')
+            ->assertSee('December office rent')
+            ->assertSee('UGX 250,000.00')
+            ->assertSee('Print invoice')
+            ->assertDontSee('Cancellation unavailable');
+    }
+
+    public function test_invoice_page_is_compact_and_exposes_reference_and_payment_action(): void
+    {
+        $administrator = $this->userWithRole('System Administrator');
+        $invoice = Invoice::factory()->create(['reference' => 'INV-PRIMARY-001']);
+        Invoice::factory()->create(['reference' => 'INV-SWITCH-002']);
+
+        $this->actingAs($administrator)->get(route('billing.show', $invoice))
+            ->assertSee('Invoice reference')
+            ->assertSee('INV-PRIMARY-001')
+            ->assertSee('INV-SWITCH-002')
+            ->assertSee('Switch invoice')
+            ->assertSee('Invoice details')
+            ->assertSee('Record payment')
+            ->assertSee(route('payments.create', ['invoice_id' => $invoice->id]), false)
+            ->assertSee('<details', false);
+    }
+
     public function test_issued_invoice_rejects_changes_to_financial_terms(): void
     {
         $officer = $this->userWithRole('Finance Officer');

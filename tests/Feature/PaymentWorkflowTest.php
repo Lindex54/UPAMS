@@ -135,6 +135,21 @@ class PaymentWorkflowTest extends TestCase
             ->assertDontSee($draft->reference);
     }
 
+    public function test_selected_invoice_reference_is_prominent_when_recording_payment(): void
+    {
+        $invoice = Invoice::factory()->create([
+            'reference' => 'INV-PAYMENT-001',
+            'total_amount' => 275000,
+            'subtotal' => 275000,
+        ]);
+
+        $this->actingAs($this->userWithRole('System Administrator'))
+            ->get(route('payments.create', ['invoice_id' => $invoice->id]))
+            ->assertSee('Recording payment for invoice')
+            ->assertSee('INV-PAYMENT-001')
+            ->assertSee('UGX 275,000.00');
+    }
+
     private function userWithRole(string $role): User
     {
         return User::factory()->create(['role_id' => Role::query()->firstOrCreate(['name' => $role])->id]);

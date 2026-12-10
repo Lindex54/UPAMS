@@ -54,19 +54,51 @@ class InvoiceController extends Controller
     {
         $invoice = $this->billing->saveInvoice($request->validated(), $request->user());
 
-        return redirect()->route('billing.show', $invoice)->with('success', 'Invoice created successfully.');
+        $message = $invoice->isDraft()
+            ? "Draft {$invoice->reference} saved for later."
+            : "Invoice {$invoice->reference} created successfully.";
+
+        return redirect()->route('billing.show', $invoice)->with('success', $message);
     }
 
     public function update(StoreInvoiceRequest $request, Invoice $invoice): RedirectResponse
     {
+        $wasDraft = $invoice->isDraft();
         $invoice = $this->billing->saveInvoice($request->validated(), $request->user(), $invoice);
 
-        return redirect()->route('billing.show', $invoice)->with('success', $invoice->isDraft() ? 'Draft invoice updated successfully.' : 'Invoice details updated successfully.');
+        $message = match (true) {
+            $invoice->isDraft() => "Draft {$invoice->reference} saved for later.",
+            $wasDraft => "Invoice {$invoice->reference} issued successfully.",
+            default => "Invoice {$invoice->reference} details updated successfully.",
+        };
+
+        return redirect()->route('billing.show', $invoice)->with('success', $message);
     }
 
     public function show(Invoice $invoice): View
     {
-        return view('admin.invoices.show', ['invoice' => $invoice->load(['beneficiary', 'campus', 'payments.creator', 'creator', 'updater'])]);
+        $invoiceOptions = Invoice::query()
+            ->select(['id', 'reference', 'beneficiary_id', 'status', 'issue_date'])
+            ->with('beneficiary:id,full_name_organization')
+            ->whereKeyNot($invoice->getKey())
+            ->orderByDesc('issue_date')
+            ->orderByDesc('id')
+            ->limit(99)
+            ->get();
+
+        return view('admin.invoices.show', [
+            'invoice' => $invoice->load(['beneficiary', 'campus', 'payments.creator', 'creator', 'updater']),
+            'invoiceOptions' => $invoiceOptions,
+        ]);
+    }
+
+    public function printable(Invoice $invoice): View
+    {
+        Gate::authorize('view', $invoice);
+
+        return view('admin.invoices.print', [
+            'invoice' => $invoice->load(['beneficiary', 'campus']),
+        ]);
     }
 
     public function archive(Request $request, Invoice $invoice): RedirectResponse

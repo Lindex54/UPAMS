@@ -32,7 +32,18 @@ class PaymentController extends Controller
     {
         Gate::authorize('create', Payment::class);
 
-        return view('admin.payments.form', ['invoices' => Invoice::query()->with('beneficiary')->whereNotIn('status', ['Draft', 'Paid', 'Cancelled', 'Archived'])->orderByDesc('issue_date')->get(), 'selectedInvoice' => $request->integer('invoice_id')]);
+        $invoices = Invoice::query()
+            ->with('beneficiary')
+            ->whereNotIn('status', ['Draft', 'Paid', 'Cancelled', 'Archived'])
+            ->orderByDesc('issue_date')
+            ->get();
+        $selectedInvoice = $request->integer('invoice_id');
+
+        return view('admin.payments.form', [
+            'invoices' => $invoices,
+            'selectedInvoice' => $selectedInvoice,
+            'selectedInvoiceRecord' => $invoices->firstWhere('id', $selectedInvoice),
+        ]);
     }
 
     public function store(StorePaymentRequest $request): RedirectResponse

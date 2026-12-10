@@ -61,8 +61,20 @@
         <label class="text-sm font-semibold">Due date *<input type="date" name="due_date" value="{{ old('due_date',$invoice->due_date?->format('Y-m-d')) }}" class="{{ $field }}" @disabled($isLocked)></label>
         <label class="text-sm font-semibold">Subtotal (UGX) *<input type="number" min="0.01" step="0.01" name="subtotal" value="{{ old('subtotal',$invoice->subtotal) }}" class="{{ $field }}" @disabled($isLocked)></label>
         <label class="text-sm font-semibold">Tax (UGX)<input type="number" min="0" step="0.01" name="tax_amount" value="{{ old('tax_amount',$invoice->tax_amount ?? 0) }}" class="{{ $field }}" @disabled($isLocked)></label>
-        <label class="text-sm font-semibold">Status *<select name="status" class="{{ $field }}" @disabled($isLocked)>@foreach($isLocked ? [$invoice->paymentStatus()] : ['Draft','Issued'] as $status)<option @selected(old('status',$invoice->status ?? 'Issued')===$status)>{{ $status }}</option>@endforeach</select></label>
         <label class="text-sm font-semibold md:col-span-2">Description *<textarea name="description" rows="4" class="{{ $field }}">{{ old('description',$invoice->description) }}</textarea></label>
-    </div><div class="mt-6 flex justify-end gap-3"><a class="rounded-lg border border-border px-5 py-3 font-semibold" href="{{ $invoice->exists ? route('billing.show',$invoice) : route('billing.index') }}">Cancel</a><button class="cursor-pointer rounded-lg bg-busitema-gold px-5 py-3 font-bold text-slate-950">{{ match (true) { ! $invoice->exists => 'Create invoice', $isLocked => 'Save details', default => 'Save draft changes' } }}</button></div>
+    </div>
+    <div class="mt-6 flex flex-wrap justify-end gap-3">
+        <a class="rounded-lg border border-border px-5 py-3 font-semibold" href="{{ $invoice->exists ? route('billing.show',$invoice) : route('billing.index') }}">Cancel</a>
+        @if($isLocked)
+            <button class="cursor-pointer rounded-lg bg-busitema-gold px-5 py-3 font-bold text-slate-950">Save details</button>
+        @else
+            <button type="submit" name="status" value="Draft" class="cursor-pointer rounded-lg border border-busitema-blue px-5 py-3 font-bold text-busitema-blue dark:text-sky-300">
+                {{ $invoice->exists ? 'Save draft changes' : 'Save draft for later' }}
+            </button>
+            <button type="submit" name="status" value="Issued" class="cursor-pointer rounded-lg bg-busitema-gold px-5 py-3 font-bold text-slate-950">
+                {{ $invoice->exists ? 'Issue invoice' : 'Create invoice' }}
+            </button>
+        @endif
+    </div>
 </form>
 @endsection
