@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Beneficiary;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -53,6 +54,7 @@ class OperationsDesignTest extends TestCase
         string $moduleTitle,
         array $expectedContent,
     ): void {
+        Beneficiary::factory()->create(['reference' => $parameters['record'] ?? 'PREVIEW-001']);
         $user = User::factory()->make(['is_active' => true]);
 
         $response = $this->actingAs($user)->get(route($routeName, $parameters));
@@ -70,6 +72,7 @@ class OperationsDesignTest extends TestCase
         string $module,
         array $expectedContent,
     ): void {
+        Beneficiary::factory()->create(['reference' => 'PREVIEW-001']);
         $user = User::factory()->make(['is_active' => true]);
 
         $response = $this->actingAs($user)->get(route("operations.{$module}.show", ['record' => 'PREVIEW-001']));
@@ -120,6 +123,10 @@ class OperationsDesignTest extends TestCase
                     $expectedContent = ['Record information', 'Administration & control', 'Location validation active', 'Save as draft'];
                 }
 
+                if ($module === 'beneficiaries' && $page === 'edit') {
+                    $expectedContent = ['Audit provenance', 'Record accountability', 'Save changes', 'Location validation active'];
+                }
+
                 $cases["{$module} {$page} page"] = [
                     "operations.{$module}.{$page}",
                     $parameters,
@@ -139,7 +146,7 @@ class OperationsDesignTest extends TestCase
     {
         return [
             'agreement lifecycle' => ['agreements', ['Agreement & allocation', 'Renewal & termination', 'Start renewal', 'Start termination', 'Approve agreement']],
-            'beneficiary financial history' => ['beneficiaries', ['Profile & contact', 'Allocation & agreement', 'Financial position', 'Charges, payments, and balances', 'View payments']],
+            'beneficiary financial history' => ['beneficiaries', ['Profile & contact', 'Allocation & agreement', 'Administration', 'Charges, payments, and balances', 'View payments']],
             'inspection evidence and resolution' => ['inspections', ['Inspection result', 'Findings & action', 'Photographs & reports', 'Upload evidence', 'Mark resolved']],
             'maintenance lifecycle' => ['maintenance', ['Problem Reported → Assessment → Approval → Assignment → Repair → Final Inspection → Closed', 'Resources & cost', 'Advance workflow', 'Record cost']],
             'document version control' => ['documents', ['Document metadata', 'Issue & expiry control', 'Version history', 'New version upload', 'Edit metadata', 'Archive document']],

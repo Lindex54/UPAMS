@@ -41,7 +41,14 @@
                 </section>
             @endforeach
 
-            @if ($module === 'beneficiaries')
+            @if ($module === 'beneficiaries' && ($liveBeneficiary ?? false))
+                <section class="rounded-xl border border-border bg-white p-6 shadow-sm">
+                    <h2 class="text-lg font-semibold text-heading">Charges, payments, and balances</h2>
+                    <p class="mt-2 text-sm text-body-text">Financial values shown on this profile come from the saved beneficiary record. No illustrative transactions are displayed.</p>
+                </section>
+            @endif
+
+            @if ($module === 'beneficiaries' && ! ($liveBeneficiary ?? false))
                 <section class="overflow-hidden rounded-xl border border-border bg-white shadow-sm">
                     <div class="border-b border-border px-6 py-5"><h2 class="text-lg font-semibold text-heading">Charges, payments, and balances</h2><p class="mt-1 text-sm text-body-text">Illustrative financial ledger linked to the active allocation.</p></div>
                     <div class="overflow-x-auto"><table class="w-full min-w-3xl text-left text-sm"><thead class="bg-light-background text-xs font-semibold text-body-text uppercase"><tr><th class="px-6 py-3">Date</th><th class="px-6 py-3">Description</th><th class="px-6 py-3">Charge</th><th class="px-6 py-3">Payment</th><th class="px-6 py-3">Balance</th></tr></thead><tbody class="divide-y divide-border"><tr><td class="px-6 py-4 text-body-text">01 Aug 2026</td><td class="px-6 py-4 font-semibold text-heading">August lease charge</td><td class="px-6 py-4 text-body-text">UGX 4,800,000</td><td class="px-6 py-4 text-body-text">—</td><td class="px-6 py-4 font-semibold text-red-600">UGX 8,000,000</td></tr><tr><td class="px-6 py-4 text-body-text">04 Aug 2026</td><td class="px-6 py-4 font-semibold text-heading">Payment receipt RC-88421</td><td class="px-6 py-4 text-body-text">—</td><td class="px-6 py-4 text-emerald-700">UGX 4,800,000</td><td class="px-6 py-4 font-semibold text-heading">UGX 3,200,000</td></tr></tbody></table></div>

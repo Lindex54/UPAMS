@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Operations;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreAssetAllocationRequest;
+use App\Models\Asset;
 use App\Models\AssetAllocation;
 use App\Models\Beneficiary;
 use App\Models\Campus;
@@ -53,20 +54,32 @@ class AssetAllocationController extends Controller
         Gate::authorize('create', AssetAllocation::class);
 
         $assets = $this->allocationService->availableAssets();
+        $beneficiaries = Beneficiary::query()
+            ->whereNotIn('record_status', ['Exited', 'Archived'])
+            ->orderBy('full_name_organization')
+            ->get(['id', 'reference', 'full_name_organization', 'campus_id']);
 
         return view('operations.lendings.create', [
             'campuses' => Campus::query()->orderBy('name')->get(),
-            'beneficiaries' => Beneficiary::query()
-                ->whereNotIn('record_status', ['Exited', 'Archived'])
-                ->orderBy('full_name_organization')
-                ->get(['id', 'reference', 'full_name_organization', 'campus_id']),
-            'assets' => $assets,
-            'assetDetails' => $assets->mapWithKeys(fn ($asset): array => [(string) $asset->id => [
+            'beneficiaryOptions' => $beneficiaries->map(fn (Beneficiary $beneficiary): array => [
+                'id' => (string) $beneficiary->id,
+                'campusId' => (string) $beneficiary->campus_id,
+                'label' => $beneficiary->reference.' · '.$beneficiary->full_name_organization,
+            ])->values(),
+            'assetOptions' => $assets->map(fn (Asset $asset): array => [
+                'id' => (string) $asset->id,
                 'campusId' => (string) $asset->campus_id,
+                'name' => $asset->name,
+                'label' => collect([
+                    $asset->reference,
+                    $asset->name,
+                    $asset->category?->name,
+                    $asset->available_acres !== null ? number_format((float) $asset->available_acres, 4).' acres available' : null,
+                ])->filter()->implode(' · '),
                 'category' => $asset->category?->name ?? 'Uncategorized',
                 'totalAcres' => $asset->total_acres,
                 'availableAcres' => $asset->available_acres,
-            ]]),
+            ])->values(),
         ]);
     }
 

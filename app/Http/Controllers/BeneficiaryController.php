@@ -12,8 +12,10 @@ use App\Models\Parish;
 use App\Models\SubCounty;
 use App\Models\Village;
 use App\Services\BeneficiaryDocumentService;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -29,6 +31,46 @@ class BeneficiaryController extends Controller
     private const DOCUMENT_INPUTS = ['photo', 'documents', 'other_documents', 'remove_documents'];
 
     public function __construct(private readonly BeneficiaryDocumentService $documents) {}
+
+    public function index(Request $request): View
+    {
+        $summaryQuery = Beneficiary::query();
+        $query = Beneficiary::query()->with(['campus:id,name', 'creator:id,name', 'updater:id,name']);
+
+        $query->when($request->string('search')->toString(), function (Builder $query, string $search): void {
+            $query->where(fn (Builder $nested): Builder => $nested
+                ->where('reference', 'like', "%{$search}%")
+                ->orWhere('full_name_organization', 'like', "%{$search}%")
+                ->orWhere('company_name', 'like', "%{$search}%")
+                ->orWhere('contact_person', 'like', "%{$search}%")
+                ->orWhere('telephone', 'like', "%{$search}%")
+                ->orWhere('email', 'like', "%{$search}%")
+                ->orWhere('registration_number', 'like', "%{$search}%")
+                ->orWhere('tin', 'like', "%{$search}%")
+                ->orWhere('current_property_allocation', 'like', "%{$search}%"));
+        });
+        $query->when($request->integer('campus_id'), fn (Builder $query, int $campusId): Builder => $query->where('campus_id', $campusId));
+        $query->when($request->string('category')->toString(), fn (Builder $query, string $category): Builder => $query->where('category', $category));
+        $query->when($request->string('status')->toString(), fn (Builder $query, string $status): Builder => $query->where('record_status', $status));
+
+        $records = $query->latest()->orderByDesc('id')->paginate(15)->withQueryString();
+        $records->through(fn (Beneficiary $beneficiary): array => $this->present($beneficiary));
+
+        return view('operations.page', [
+            'module' => 'beneficiaries',
+            'page' => 'index',
+            'liveRecords' => $records,
+            'liveSummary' => [
+                ['Profiles', (string) (clone $summaryQuery)->count(), 'All tenant and beneficiary records'],
+                ['Active', (string) (clone $summaryQuery)->where('record_status', 'Active')->count(), 'Current beneficiary profiles'],
+                ['In Arrears', (string) (clone $summaryQuery)->where('record_status', 'In Arrears')->count(), 'Require financial follow-up'],
+                ['Pending Verification', (string) (clone $summaryQuery)->where('record_status', 'Pending Verification')->count(), 'Identity or document checks'],
+            ],
+            'liveFilterOptions' => (clone $summaryQuery)->whereNotNull('category')->distinct()->orderBy('category')->pluck('category')->all(),
+            'liveStatusOptions' => (clone $summaryQuery)->whereNotNull('record_status')->distinct()->orderBy('record_status')->pluck('record_status')->all(),
+            'campuses' => Campus::query()->orderBy('name')->get(['id', 'name']),
+        ]);
+    }
 
     public function create(): View
     {
@@ -94,6 +136,46 @@ class BeneficiaryController extends Controller
             'beneficiary' => $beneficiary,
             'beneficiaryPhotoUrl' => $this->photoUrl($beneficiary),
             ...$this->formReferenceData($beneficiary),
+        ]);
+    }
+
+    public function show(string $record): View
+    {
+        $beneficiary = Beneficiary::query()
+            ->with(['campus:id,name', 'creator:id,name', 'updater:id,name'])
+            ->where('reference', $record)
+            ->when(ctype_digit($record), fn (Builder $query): Builder => $query->orWhereKey((int) $record))
+            ->firstOrFail();
+
+        return view('operations.page', [
+            'module' => 'beneficiaries',
+            'page' => 'show',
+            'beneficiary' => $beneficiary,
+            'liveRecord' => $this->present($beneficiary),
+            'liveDetailSections' => [
+                ['Profile & contact', [
+                    ['Category', $beneficiary->category],
+                    ['Contact Person', $beneficiary->contact_person ?: 'Not recorded'],
+                    ['Telephone', $beneficiary->telephone],
+                    ['Email', $beneficiary->email ?: 'Not recorded'],
+                    ['Company', $beneficiary->company_name ?: 'Not applicable'],
+                ]],
+                ['Allocation & agreement', [
+                    ['Current Property / Allocation', $beneficiary->current_property_allocation ?: 'No current allocation'],
+                    ['Agreement Reference', $beneficiary->agreement_reference ?: 'Not recorded'],
+                    ['Billing Cycle', $beneficiary->billing_cycle ?: 'Not applicable'],
+                    ['Opening Balance', 'UGX '.number_format((float) ($beneficiary->opening_balance ?? 0), 2)],
+                    ['Responsible Unit', $beneficiary->responsible_unit ?: 'Not recorded'],
+                ]],
+                ['Administration', [
+                    ['Campus', $beneficiary->campus?->name ?? 'Not assigned'],
+                    ['Record Status', $beneficiary->record_status],
+                    ['Record Owner', $beneficiary->record_owner ?: 'Not recorded'],
+                    ['Reference', $beneficiary->reference ?? (string) $beneficiary->id],
+                    ['Administrative Notes', $beneficiary->administrative_notes ?: 'None'],
+                ]],
+            ],
+            'liveBeneficiary' => true,
         ]);
     }
 
@@ -216,5 +298,37 @@ class BeneficiaryController extends Controller
             'parishes' => Parish::query()->active()->where('sub_county_id', $subCountyId)->orderBy('name')->get(['id', 'name', 'code']),
             'villages' => Village::query()->active()->where('parish_id', $parishId)->orderBy('name')->get(['id', 'name', 'code']),
         ];
+    }
+
+    /** @return array<string, mixed> */
+    private function present(Beneficiary $beneficiary): array
+    {
+        $allocation = $beneficiary->current_property_allocation ?: 'No current allocation';
+        $balance = 'UGX '.number_format((float) ($beneficiary->opening_balance ?? 0), 2).' opening balance';
+
+        return [
+            'reference' => $beneficiary->reference ?? (string) $beneficiary->id,
+            'name' => $beneficiary->full_name_organization,
+            'campus' => $beneficiary->campus?->name ?? 'Not assigned',
+            'primary' => $beneficiary->category.' · '.$beneficiary->telephone,
+            'secondary' => $allocation.' · '.$balance,
+            'status' => $beneficiary->record_status,
+            'statusClass' => $this->statusClass($beneficiary->record_status),
+            'createdBy' => $beneficiary->creator?->name ?? 'System',
+            'createdAt' => $beneficiary->created_at?->format('d M Y, H:i') ?? 'Not recorded',
+            'updatedBy' => $beneficiary->updater?->name ?? 'System',
+            'updatedAt' => $beneficiary->updated_at?->format('d M Y, H:i') ?? 'Not recorded',
+        ];
+    }
+
+    private function statusClass(string $status): string
+    {
+        return match ($status) {
+            'Active' => 'bg-emerald-50 text-emerald-700',
+            'In Arrears', 'Suspended' => 'bg-red-50 text-red-700',
+            'Pending Verification' => 'bg-amber-50 text-amber-700',
+            'Exited', 'Archived' => 'bg-slate-100 text-slate-700',
+            default => 'bg-blue-50 text-busitema-blue',
+        };
     }
 }

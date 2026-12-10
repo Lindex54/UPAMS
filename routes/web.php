@@ -155,19 +155,13 @@ Route::middleware('auth')->group(function (): void {
             'documents',
         ];
 
-        Route::view('/beneficiaries', 'operations.page', [
-            'module' => 'beneficiaries',
-            'page' => 'index',
-        ])->name('operations.beneficiaries.index');
+        Route::get('/beneficiaries', [BeneficiaryController::class, 'index'])->name('operations.beneficiaries.index');
         Route::get('/beneficiaries/create', [BeneficiaryController::class, 'create'])->name('operations.beneficiaries.create');
         Route::post('/beneficiaries', [BeneficiaryController::class, 'store'])->name('operations.beneficiaries.store');
         Route::get('/beneficiaries/{record}/edit', [BeneficiaryController::class, 'edit'])->name('operations.beneficiaries.edit');
         Route::put('/beneficiaries/{beneficiary}', [BeneficiaryController::class, 'update'])->name('operations.beneficiaries.update');
         Route::get('/beneficiaries/{beneficiary}/documents/{document}', [BeneficiaryDocumentController::class, 'show'])->scopeBindings()->name('operations.beneficiaries.documents.show');
-        Route::view('/beneficiaries/{record}', 'operations.page', [
-            'module' => 'beneficiaries',
-            'page' => 'show',
-        ])->name('operations.beneficiaries.show');
+        Route::get('/beneficiaries/{record}', [BeneficiaryController::class, 'show'])->name('operations.beneficiaries.show');
 
         // These local JSON endpoints read child options from the database as each parent is selected.
         Route::prefix('api/locations')->name('api.locations.')->group(function (): void {

@@ -14,11 +14,19 @@
         class="mx-auto max-w-5xl space-y-6"
         x-data="{
             campusId: @js((string) old('campus_id')),
+            beneficiaryId: @js((string) old('beneficiary_id')),
             assetId: @js((string) old('asset_id')),
-            assetDetails: @js($assetDetails),
+            beneficiaryOptions: @js($beneficiaryOptions),
+            assetOptions: @js($assetOptions),
             imagePreview: null,
-            get selectedAsset() { return this.assetDetails[this.assetId] ?? null },
+            get filteredBeneficiaries() { return this.campusId ? this.beneficiaryOptions.filter((option) => option.campusId === this.campusId) : [] },
+            get filteredAssets() { return this.campusId ? this.assetOptions.filter((option) => option.campusId === this.campusId) : [] },
+            get selectedAsset() { return this.assetOptions.find((option) => option.id === this.assetId) ?? null },
             get isLand() { return this.selectedAsset?.totalAcres !== null && this.selectedAsset?.totalAcres !== undefined },
+            campusChanged() {
+                this.beneficiaryId = '';
+                this.assetId = '';
+            },
             previewImage(event) {
                 const file = event.target.files[0];
                 if (! file) { this.imagePreview = null; return; }
@@ -46,27 +54,33 @@
 
             <div class="mt-6 grid gap-5 md:grid-cols-2">
                 <label class="text-sm font-semibold text-heading">Campus *
-                    <select name="campus_id" class="{{ $field }}" x-model="campusId" @change="assetId = ''; $refs.asset.value = ''; $refs.beneficiary.value = ''" required>
+                    <select name="campus_id" class="{{ $field }}" x-model="campusId" @change="campusChanged" required>
                         <option value="">Select campus</option>
                         @foreach ($campuses as $campus)<option value="{{ $campus->id }}">{{ $campus->name }}</option>@endforeach
                     </select>
                 </label>
 
                 <label class="text-sm font-semibold text-heading">Beneficiary *
-                    <select name="beneficiary_id" class="{{ $field }}" x-ref="beneficiary" required>
-                        <option value="">Select beneficiary</option>
-                        @foreach ($beneficiaries as $beneficiary)
-                            <option value="{{ $beneficiary->id }}" :hidden="campusId && campusId !== @js((string) $beneficiary->campus_id)" :disabled="campusId && campusId !== @js((string) $beneficiary->campus_id)" @selected(old('beneficiary_id') == $beneficiary->id)>{{ $beneficiary->reference }} · {{ $beneficiary->full_name_organization }}</option>
-                        @endforeach
+                    <select name="beneficiary_id" class="{{ $field }}" x-model="beneficiaryId" :disabled="! campusId" required>
+                        <option value="" x-text="campusId ? 'Select beneficiary' : 'Select a campus first'"></option>
+                        <template x-for="option in filteredBeneficiaries" :key="option.id">
+                            <option :value="option.id" x-text="option.label"></option>
+                        </template>
+                        <template x-if="campusId && filteredBeneficiaries.length === 0">
+                            <option value="" disabled>No active beneficiaries found for this campus</option>
+                        </template>
                     </select>
                 </label>
 
                 <label class="text-sm font-semibold text-heading md:col-span-2">Property or asset *
-                    <select name="asset_id" class="{{ $field }}" x-model="assetId" x-ref="asset" required>
-                        <option value="">Select an available property or asset</option>
-                        @foreach ($assets as $asset)
-                            <option value="{{ $asset->id }}" :hidden="campusId && campusId !== @js((string) $asset->campus_id)" :disabled="campusId && campusId !== @js((string) $asset->campus_id)">{{ $asset->reference }} · {{ $asset->name }} · {{ $asset->category?->name }}{{ $asset->available_acres !== null ? ' · '.number_format((float) $asset->available_acres, 4).' acres available' : '' }}</option>
-                        @endforeach
+                    <select name="asset_id" class="{{ $field }}" x-model="assetId" :disabled="! campusId" required>
+                        <option value="" x-text="campusId ? 'Select an available property or asset' : 'Select a campus first'"></option>
+                        <template x-for="option in filteredAssets" :key="option.id">
+                            <option :value="option.id" x-text="option.label"></option>
+                        </template>
+                        <template x-if="campusId && filteredAssets.length === 0">
+                            <option value="" disabled>No available properties or assets found for this campus</option>
+                        </template>
                     </select>
                 </label>
 

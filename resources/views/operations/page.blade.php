@@ -181,8 +181,17 @@
     ];
 
     $design = $operationDesigns[$module];
-    $record = collect($design['records'])->firstWhere('reference', request()->route('record')) ?? $design['records'][0];
-    if (($beneficiary ?? null) instanceof \App\Models\Beneficiary) {
+    if (isset($liveRecords)) {
+        $design['records'] = $liveRecords->items();
+        $design['summary'] = $liveSummary;
+        $design['filterOptions'] = $liveFilterOptions;
+        $design['statusOptions'] = $liveStatusOptions;
+    }
+    $record = collect($design['records'])->firstWhere('reference', request()->route('record')) ?? ($design['records'][0] ?? []);
+    if (isset($liveRecord)) {
+        $record = $liveRecord;
+        $design['detailSections'] = $liveDetailSections ?? $design['detailSections'];
+    } elseif (($beneficiary ?? null) instanceof \App\Models\Beneficiary) {
         $record = [
             ...$record,
             'reference' => $beneficiary->reference,
