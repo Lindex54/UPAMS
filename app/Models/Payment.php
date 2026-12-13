@@ -13,8 +13,9 @@ use LogicException;
 
 #[Fillable([
     'receipt_number', 'invoice_id', 'beneficiary_id', 'campus_id', 'paid_at', 'amount',
-    'payment_method', 'payment_reference', 'notes', 'status', 'reversal_reason',
-    'reversed_at', 'reversed_by', 'created_by', 'updated_by',
+    'payment_method', 'payment_reference', 'notes', 'evidence_path', 'evidence_original_name',
+    'evidence_mime_type', 'evidence_size', 'status', 'reversal_reason', 'reversed_at',
+    'reversed_by', 'created_by', 'updated_by',
 ])]
 class Payment extends Model
 {

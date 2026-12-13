@@ -76,6 +76,7 @@ Route::middleware('auth')->group(function (): void {
         Route::resource('billing', InvoiceController::class)->parameters(['billing' => 'invoice'])->except(['destroy']);
 
         Route::get('/payments/export', [PaymentController::class, 'export'])->name('payments.export');
+        Route::get('/payments/{payment}/evidence', [PaymentController::class, 'evidence'])->name('payments.evidence');
         Route::patch('/payments/{payment}/reverse', [PaymentController::class, 'reverse'])->name('payments.reverse');
         Route::resource('payments', PaymentController::class)->only(['index', 'create', 'store', 'show']);
 

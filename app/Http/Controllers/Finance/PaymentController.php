@@ -8,16 +8,23 @@ use App\Http\Requests\StorePaymentRequest;
 use App\Models\Invoice;
 use App\Models\Payment;
 use App\Services\BillingService;
+use App\Services\PaymentEvidenceService;
 use App\Support\CsvExporter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 class PaymentController extends Controller
 {
-    public function __construct(private readonly BillingService $billing) {}
+    public function __construct(
+        private readonly BillingService $billing,
+        private readonly PaymentEvidenceService $evidence,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -48,7 +55,19 @@ class PaymentController extends Controller
 
     public function store(StorePaymentRequest $request): RedirectResponse
     {
-        $payment = $this->billing->recordPayment($request->validated(), $request->user());
+        $image = $request->file('evidence_image');
+        $evidence = $image instanceof UploadedFile ? $this->evidence->stage($image) : [];
+
+        try {
+            $payment = $this->billing->recordPayment(
+                $request->safe()->except('evidence_image') + $evidence,
+                $request->user(),
+            );
+        } catch (Throwable $exception) {
+            $this->evidence->discard($evidence['evidence_path'] ?? null);
+
+            throw $exception;
+        }
 
         return redirect()->route('payments.show', $payment)->with('success', 'Payment recorded and receipt generated.');
     }
@@ -56,6 +75,13 @@ class PaymentController extends Controller
     public function show(Payment $payment): View
     {
         return view('admin.payments.show', ['payment' => $payment->load(['invoice', 'beneficiary', 'campus', 'creator', 'updater', 'reverser'])]);
+    }
+
+    public function evidence(Payment $payment): StreamedResponse
+    {
+        Gate::authorize('view', $payment);
+
+        return $this->evidence->response($payment);
     }
 
     public function reverse(ReversePaymentRequest $request, Payment $payment): RedirectResponse

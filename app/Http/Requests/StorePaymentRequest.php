@@ -30,6 +30,7 @@ class StorePaymentRequest extends FormRequest
             'payment_method' => ['required', 'in:Cash,Bank Transfer,Mobile Money,Cheque,Card,Other'],
             'payment_reference' => ['nullable', 'string', 'max:255', 'unique:payments,payment_reference'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            'evidence_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'extensions:jpg,jpeg,png,webp', 'max:5120'],
         ];
     }
 }
