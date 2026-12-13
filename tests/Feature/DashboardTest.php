@@ -9,9 +9,14 @@ use App\Models\AssetCategory;
 use App\Models\AssetType;
 use App\Models\Campus;
 use App\Models\Document;
+use App\Models\Invoice;
 use App\Models\MaintenanceRequest;
 use App\Models\OrgUnit;
+use App\Models\Payment;
+use App\Models\Role;
 use App\Models\User;
+use App\Models\UtilityBilling;
+use App\Models\UtilityMeter;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Tests\TestCase;
 
@@ -334,7 +339,6 @@ class DashboardTest extends TestCase
             ->assertSee([
                 'Billing & Invoices',
                 'Payments',
-                'Deposits',
                 'Arrears',
                 'Utilities & Charges',
                 'Tenants/Beneficiaries',
@@ -346,7 +350,6 @@ class DashboardTest extends TestCase
                 'Outstanding Balance',
                 'Overdue Invoices',
                 'Total Arrears',
-                'Deposits Held',
                 'Utility Charges',
                 'Recent Payments',
                 'Revenue vs Expected',
@@ -366,6 +369,82 @@ class DashboardTest extends TestCase
                 'Land Management',
                 'Maintenance Overview',
             ]);
+    }
+
+    public function test_finance_dashboard_renders_live_campus_scoped_financial_data(): void
+    {
+        $this->travelTo('2026-12-13 10:00:00');
+        $financeRole = Role::factory()->create(['name' => 'Finance Officer']);
+        $campus = Campus::factory()->create(['name' => 'Busitema Campus']);
+        $otherCampus = Campus::factory()->create(['name' => 'Other Campus']);
+        $financeOfficer = User::factory()->create([
+            'role_id' => $financeRole->id,
+            'campus_id' => $campus->id,
+        ]);
+
+        $invoice = Invoice::factory()->create([
+            'campus_id' => $campus->id,
+            'issue_date' => today()->startOfMonth(),
+            'due_date' => today()->subDay(),
+            'description' => 'Campus shop December rent',
+            'total_amount' => 1000000,
+        ]);
+        Payment::factory()->create([
+            'invoice_id' => $invoice->id,
+            'beneficiary_id' => $invoice->beneficiary_id,
+            'campus_id' => $campus->id,
+            'paid_at' => now(),
+            'amount' => 400000,
+        ]);
+        Payment::factory()->create([
+            'invoice_id' => $invoice->id,
+            'beneficiary_id' => $invoice->beneficiary_id,
+            'campus_id' => $campus->id,
+            'paid_at' => now(),
+            'amount' => 100000,
+            'status' => Payment::STATUS_REVERSED,
+        ]);
+
+        $otherInvoice = Invoice::factory()->create([
+            'campus_id' => $otherCampus->id,
+            'issue_date' => today()->startOfMonth(),
+            'due_date' => today()->subDay(),
+            'total_amount' => 9000000,
+        ]);
+        Payment::factory()->create([
+            'invoice_id' => $otherInvoice->id,
+            'beneficiary_id' => $otherInvoice->beneficiary_id,
+            'campus_id' => $otherCampus->id,
+            'paid_at' => now(),
+            'amount' => 3000000,
+        ]);
+
+        $meter = UtilityMeter::factory()->create(['campus_id' => $campus->id]);
+        UtilityBilling::factory()->create([
+            'utility_meter_id' => $meter->id,
+            'utility_type_id' => $meter->utility_type_id,
+            'campus_id' => $campus->id,
+            'billing_period' => today()->startOfMonth(),
+            'charge' => 75000,
+            'is_abnormal' => true,
+        ]);
+
+        $response = $this->actingAs($financeOfficer)
+            ->get(route('finance.dashboard', ['period' => 'month']));
+
+        $response
+            ->assertOk()
+            ->assertViewHas('metrics', fn (array $metrics): bool => $metrics['expectedRevenue'] === 1000000.0
+                && $metrics['collectedRevenue'] === 400000.0
+                && $metrics['outstandingBalance'] === 600000.0
+                && $metrics['overdueInvoices'] === 1
+                && $metrics['totalArrears'] === 600000.0
+                && $metrics['utilityCharges'] === 75000.0)
+            ->assertSee('Campus shop December rent')
+            ->assertSee('UGX 1,000,000.00')
+            ->assertSee('UGX 400,000.00')
+            ->assertDontSee('9,000,000.00')
+            ->assertDontSee('3,000,000.00');
     }
 
     public function test_dashboard_renders_live_metrics_from_stored_records(): void

@@ -9,6 +9,7 @@ use App\Http\Controllers\CampusController;
 use App\Http\Controllers\Core\PropertyRecordController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Finance\ArrearsController;
+use App\Http\Controllers\Finance\DashboardController as FinanceDashboardController;
 use App\Http\Controllers\Finance\InvoiceController;
 use App\Http\Controllers\Finance\PaymentController;
 use App\Http\Controllers\Finance\UtilityController;
@@ -215,6 +216,6 @@ Route::middleware('auth')->group(function (): void {
         Route::view('/management/dashboard', 'management.dashboard')->name('management.dashboard');
         Route::get('/campus/dashboard', CampusDashboardController::class)->name('campus.dashboard');
         Route::get('/campus/map', GisMapController::class)->name('campus.map');
-        Route::view('/finance/dashboard', 'finance.dashboard')->name('finance.dashboard');
+        Route::get('/finance/dashboard', FinanceDashboardController::class)->name('finance.dashboard');
     });
 });
