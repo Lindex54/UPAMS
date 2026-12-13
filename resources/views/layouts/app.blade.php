@@ -24,12 +24,17 @@
         }"
         @keydown.escape.window="sidebarOpen = false"
     >
-        @php($isCampusPropertyOfficer = auth()->user()->role?->name === 'Campus Property Officer')
+        @php
+            $isCampusPropertyOfficer = auth()->user()->role?->name === 'Campus Property Officer';
+            $isFinanceOfficer = auth()->user()->role?->name === 'Finance Officer';
+        @endphp
 
         @hasSection('sidebar')
             @yield('sidebar')
         @elseif ($isCampusPropertyOfficer)
             <x-campus-sidebar />
+        @elseif ($isFinanceOfficer)
+            <x-finance-sidebar />
         @else
             <x-sidebar />
         @endif
@@ -40,7 +45,7 @@
         >
             <header class="flex min-h-20 items-center justify-between border-b border-border bg-white px-5 sm:px-8">
                 <div>
-                    <p class="text-xs font-semibold tracking-[0.14em] text-busitema-blue uppercase">@yield('portal-label', $isCampusPropertyOfficer ? ((auth()->user()->campus?->name ?? 'Campus').' Property Management') : 'Property Management Administration')</p>
+                    <p class="text-xs font-semibold tracking-[0.14em] text-busitema-blue uppercase">@yield('portal-label', $isCampusPropertyOfficer ? ((auth()->user()->campus?->name ?? 'Campus').' Property Management') : ($isFinanceOfficer ? 'Property Management · Finance' : 'Property Management Administration'))</p>
                     <h1 class="mt-1 text-2xl font-semibold text-heading">@yield('page-heading', 'Dashboard')</h1>
                 </div>
 

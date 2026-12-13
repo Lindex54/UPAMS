@@ -7,32 +7,7 @@
 @section('user-initial', 'F')
 
 @section('sidebar')
-    @php
-        $financeNavigationGroups = [
-            ['label' => 'Overview', 'items' => [
-                ['label' => 'Dashboard', 'href' => route('finance.dashboard'), 'pattern' => 'finance.dashboard', 'route' => true],
-                ['label' => 'Notifications', 'href' => url('/finance/notifications'), 'pattern' => 'finance/notifications*'],
-            ]],
-            ['label' => 'Revenue Operations', 'items' => [
-                ['label' => 'Billing & Invoices', 'href' => url('/finance/invoices'), 'pattern' => 'finance/invoices*'],
-                ['label' => 'Payments', 'href' => url('/finance/payments'), 'pattern' => 'finance/payments*'],
-                ['label' => 'Deposits', 'href' => url('/finance/deposits'), 'pattern' => 'finance/deposits*'],
-                ['label' => 'Arrears', 'href' => url('/finance/arrears'), 'pattern' => 'finance/arrears*'],
-                ['label' => 'Utilities & Charges', 'href' => url('/finance/utilities'), 'pattern' => 'finance/utilities*'],
-            ]],
-            ['label' => 'Accounts & Reporting', 'items' => [
-                ['label' => 'Tenants/Beneficiaries', 'href' => url('/finance/beneficiaries'), 'pattern' => 'finance/beneficiaries*'],
-                ['label' => 'Agreements', 'href' => url('/finance/agreements'), 'pattern' => 'finance/agreements*'],
-                ['label' => 'Financial Reports', 'href' => url('/finance/reports'), 'pattern' => 'finance/reports*'],
-            ]],
-        ];
-    @endphp
-
-    <x-sidebar
-        :navigation-groups="$financeNavigationGroups"
-        aria-label="Finance Officer navigation"
-        sidebar-id="finance-officer-sidebar"
-    />
+    <x-finance-sidebar />
 @endsection
 
 @section('content')
@@ -62,15 +37,15 @@
             <div class="flex items-center justify-between gap-4"><div><h2 class="text-lg font-semibold text-heading">Quick actions</h2><p class="mt-1 text-sm text-body-text">Start a common finance task.</p></div><span class="hidden text-xs text-body-text sm:block" x-text="period"></span></div>
             <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 @foreach ([
-                    ['Create Invoice', 'M7 3h8l4 4v14H7V3Zm8 0v5h4M10 13h6M10 17h6', 'bg-blue-50 text-busitema-blue'],
-                    ['Record Payment', 'M4 6h16v12H4V6Zm4 3h.01M16 15h.01M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z', 'bg-emerald-50 text-emerald-700'],
-                    ['View Arrears', 'M12 3v18M16 7.5c0-1.4-1.8-2.5-4-2.5S8 6.1 8 7.5 9.8 10 12 10s4 1.1 4 2.5S14.2 15 12 15s-4-1.1-4-2.5', 'bg-orange-50 text-orange-700'],
-                    ['Generate Report', 'M5 3h14v18H5V3Zm4 5h6M9 12h6M9 16h4', 'bg-violet-50 text-violet-700'],
-                ] as [$action, $path, $classes])
-                    <button type="button" class="group flex min-h-20 items-center gap-4 rounded-xl border border-border bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-busitema-blue hover:shadow-md">
+                    ['Create Invoice', 'M7 3h8l4 4v14H7V3Zm8 0v5h4M10 13h6M10 17h6', 'bg-blue-50 text-busitema-blue', route('billing.create')],
+                    ['Record Payment', 'M4 6h16v12H4V6Zm4 3h.01M16 15h.01M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z', 'bg-emerald-50 text-emerald-700', route('payments.create')],
+                    ['View Arrears', 'M12 3v18M16 7.5c0-1.4-1.8-2.5-4-2.5S8 6.1 8 7.5 9.8 10 12 10s4 1.1 4 2.5S14.2 15 12 15s-4-1.1-4-2.5', 'bg-orange-50 text-orange-700', route('arrears.index')],
+                    ['Generate Report', 'M5 3h14v18H5V3Zm4 5h6M9 12h6M9 16h4', 'bg-violet-50 text-violet-700', route('reports.index')],
+                ] as [$action, $path, $classes, $href])
+                    <a href="{{ $href }}" class="group flex min-h-20 items-center gap-4 rounded-xl border border-border bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-busitema-blue hover:shadow-md">
                         <span class="flex size-10 shrink-0 items-center justify-center rounded-lg {{ $classes }}"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="{{ $path }}" /></svg></span>
                         <span class="text-sm font-semibold text-heading group-hover:text-busitema-blue">{{ $action }}</span>
-                    </button>
+                    </a>
                 @endforeach
             </div>
         </section>
@@ -110,7 +85,7 @@
         </section>
 
         <section class="overflow-hidden rounded-xl border border-border bg-white shadow-sm">
-            <div class="flex flex-col gap-3 border-b border-border px-6 py-5 sm:flex-row sm:items-center sm:justify-between"><div><h2 class="text-lg font-semibold text-heading">Recent Payments</h2><p class="mt-1 text-sm text-body-text">Latest payments recorded across property accounts</p></div><button type="button" class="self-start text-sm font-semibold text-busitema-blue">View all payments</button></div>
+            <div class="flex flex-col gap-3 border-b border-border px-6 py-5 sm:flex-row sm:items-center sm:justify-between"><div><h2 class="text-lg font-semibold text-heading">Recent Payments</h2><p class="mt-1 text-sm text-body-text">Latest payments recorded across property accounts</p></div><a href="{{ route('payments.index') }}" class="self-start text-sm font-semibold text-busitema-blue underline-offset-4 hover:underline">View all payments</a></div>
             <div class="overflow-x-auto">
                 <table class="w-full min-w-4xl text-left text-sm">
                     <thead class="bg-light-background text-xs font-semibold tracking-wide text-body-text uppercase"><tr><th class="px-6 py-3">Receipt</th><th class="px-6 py-3">Payer</th><th class="px-6 py-3">Payment for</th><th class="px-6 py-3">Method</th><th class="px-6 py-3">Date</th><th class="px-6 py-3 text-right">Amount</th></tr></thead>
