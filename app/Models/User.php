@@ -95,6 +95,8 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'is_active' => 'boolean',
             'password' => 'hashed',
+            'password_set_at' => 'datetime',
+            'setup_email_sent_at' => 'datetime',
         ];
     }
 }

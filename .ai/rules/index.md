@@ -15,5 +15,7 @@ Before planning or editing, find the row whose globs match the file's path and r
 | app/Http/{Middleware,Requests,Controllers}/**/*.php,routes/web.php,resources/views/{layouts,components}/**/*.blade.php | .ai/rules/layoutscomponents.md |
 | app/Models/** | .ai/rules/models.md |
 | app/{Http/Controllers/Finance,Http/Requests,Policies,Services,Models}/**/*{Invoice,Billing}*.php, app/{Http/Controllers/Finance,Http/Requests,Policies,Services,Models}/**/*{Payment,Billing}*.php | .ai/rules/requests-policies-services-models.md |
+| app/Http/Controllers/UserController.php,app/Http/Requests/StoreUserRequest.php,app/Mail/UserAccountCreated.php,resources/views/users/*.blade.php,resources/views/mail/users/*.blade.php | .ai/rules/users.md |
 | app/{Http/Controllers/Auth,Http/Requests/Auth}/**/*.php,app/Models/User.php,routes/web.php,resources/views/auth/*.blade.php | .ai/rules/views-auth.md |
 | app/Services/GisFeatureService.php,resources/views/gis/*.blade.php | .ai/rules/views-gis.md |
+| app/Http/Controllers/UserPasswordSetupController.php,app/Http/Controllers/Auth/NewPasswordController.php,app/Models/User.php,resources/views/users/index.blade.php | .ai/rules/views-users.md |

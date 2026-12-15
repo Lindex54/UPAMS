@@ -9,7 +9,7 @@
             <div>
                 <p class="text-sm font-semibold tracking-[0.12em] text-busitema-blue uppercase">System Administration</p>
                 <h2 class="mt-2 text-2xl font-semibold text-heading">Create a user account</h2>
-                <p class="mt-2 text-sm leading-6 text-body-text">Enter the user’s details, username, role, and initial sign-in password. Their credentials will be emailed automatically.</p>
+                <p class="mt-2 text-sm leading-6 text-body-text">Enter the user’s details, username, and role. A secure password setup link will be emailed to them automatically.</p>
             </div>
 
             @if ($errors->any())
@@ -21,7 +21,7 @@
             <form class="mt-8 flex flex-col gap-8" method="POST" action="{{ route('users.store') }}">
                 @csrf
 
-                @include('users._form', ['user' => null, 'includePassword' => true])
+                @include('users._form', ['user' => null])
 
                 <div class="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-6">
                     <a class="inline-flex min-h-11 items-center rounded-lg border border-border px-5 text-sm font-semibold text-busitema-deep-blue transition hover:border-busitema-blue hover:text-busitema-blue" href="{{ route('users.index') }}">Cancel</a>

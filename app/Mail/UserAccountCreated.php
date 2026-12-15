@@ -19,7 +19,7 @@ class UserAccountCreated extends Mailable
      */
     public function __construct(
         public User $user,
-        public string $initialPassword,
+        public string $setupUrl,
     ) {}
 
     /**
@@ -28,7 +28,7 @@ class UserAccountCreated extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Your UPAMS account is ready',
+            subject: 'Set up your UPAMS password',
         );
     }
 
@@ -39,9 +39,6 @@ class UserAccountCreated extends Mailable
     {
         return new Content(
             markdown: 'mail.users.account-created',
-            with: [
-                'loginUrl' => route('login'),
-            ],
         );
     }
 

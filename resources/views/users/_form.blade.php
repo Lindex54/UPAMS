@@ -127,35 +127,4 @@
         @enderror
     </div>
 
-    @if ($includePassword)
-        <div>
-            <label class="mb-2 block text-sm font-semibold text-heading" for="password">Initial password</label>
-            <input
-                class="block w-full rounded-lg border bg-white px-4 py-3 text-base text-heading outline-none transition focus:border-busitema-blue focus:ring-3 focus:ring-busitema-blue/15 @error('password') border-red-400 @else border-border @enderror"
-                id="password"
-                name="password"
-                type="password"
-                autocomplete="new-password"
-                required
-                @error('password') aria-invalid="true" aria-describedby="password-error" @enderror
-            >
-            @error('password')
-                <p class="mt-2 text-sm text-red-600" id="password-error">{{ $message }}</p>
-            @enderror
-        </div>
-
-        <div>
-            <label class="mb-2 block text-sm font-semibold text-heading" for="password_confirmation">Confirm initial password</label>
-            <input
-                class="block w-full rounded-lg border border-border bg-white px-4 py-3 text-base text-heading outline-none transition focus:border-busitema-blue focus:ring-3 focus:ring-busitema-blue/15"
-                id="password_confirmation"
-                name="password_confirmation"
-                type="password"
-                autocomplete="new-password"
-                required
-            >
-        </div>
-
-        <p class="text-xs leading-5 text-body-text sm:col-span-2">Use at least 8 characters with uppercase and lowercase letters, a number, and a symbol. The password is securely hashed before storage.</p>
-    @endif
 </div>

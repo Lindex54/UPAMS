@@ -8,9 +8,8 @@ use App\Models\OrgUnit;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
-use PHPUnit\Framework\Attributes\DataProvider;
+use Illuminate\Support\Facades\Password;
 use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\TestCase;
 
@@ -48,6 +47,24 @@ class UserControllerTest extends TestCase
             ->assertDontSee($inactiveUser->name, escape: false);
     }
 
+    public function test_administrator_can_see_password_setup_statuses(): void
+    {
+        $administrator = $this->systemAdministrator();
+        $pendingUser = User::factory()->pendingPasswordSetup()->create([
+            'name' => 'Pending User',
+            'email' => 'pending@busitema.ac.ug',
+        ]);
+
+        $response = $this->actingAs($administrator)->get(route('users.index'));
+
+        $response
+            ->assertSee('Account setup')
+            ->assertSee('Setup complete')
+            ->assertSee('Pending setup')
+            ->assertSee(route('users.password-setup.store', $pendingUser), escape: false)
+            ->assertSee('Resend setup link');
+    }
+
     public function test_active_authenticated_user_can_open_the_create_user_form(): void
     {
         $administrator = $this->systemAdministrator();
@@ -71,12 +88,13 @@ class UserControllerTest extends TestCase
             ->assertSee('Campus <span class="text-red-600"', escape: false)
             ->assertSee('Organizational Unit <span class="text-red-600"', escape: false)
             ->assertSee('Role <span class="text-red-600"', escape: false)
-            ->assertSee('Initial password')
-            ->assertSee('Confirm initial password')
+            ->assertDontSee('Initial password')
+            ->assertDontSee('Confirm initial password')
+            ->assertDontSee('name="password"', escape: false)
             ->assertDontSee('name="is_active"', escape: false);
     }
 
-    public function test_user_can_be_created_with_a_hashed_initial_password(): void
+    public function test_user_can_be_created_with_a_secure_password_setup_email(): void
     {
         $administrator = $this->systemAdministrator();
         Mail::fake();
@@ -93,7 +111,7 @@ class UserControllerTest extends TestCase
 
         $response
             ->assertRedirect(route('users.index'))
-            ->assertSessionHas('status', 'User account created and sign-in email sent successfully.');
+            ->assertSessionHas('status', 'User account created and password setup email sent successfully.');
 
         $user = User::query()->where('email', 'finance@busitema.ac.ug')->firstOrFail();
 
@@ -108,19 +126,25 @@ class UserControllerTest extends TestCase
         $this->assertSame($attributes['org_unit_id'], $user->org_unit_id);
         $this->assertSame($attributes['role_id'], $user->role_id);
         $this->assertTrue($user->is_active);
-        $this->assertTrue(Hash::check('Valid26!', $user->password));
-        $this->assertNotSame('Valid26!', $user->password);
+        $this->assertNotEmpty($user->password);
+        $this->assertNull($user->password_set_at);
+        $this->assertNotNull($user->setup_email_sent_at);
+        $this->assertDatabaseHas('password_reset_tokens', ['email' => $user->email]);
 
         Mail::assertSent(UserAccountCreated::class, function (UserAccountCreated $mail) use ($user): bool {
+            $setupToken = basename((string) parse_url($mail->setupUrl, PHP_URL_PATH));
+
             return $mail->hasTo($user->email)
                 && $mail->user->is($user)
                 && $mail->user->username === 'godwin.akello'
-                && $mail->initialPassword === 'Valid26!'
+                && str_contains($mail->setupUrl, '/reset-password/')
+                && str_contains($mail->setupUrl, 'email=finance%40busitema.ac.ug')
+                && Password::tokenExists($user, $setupToken)
                 && $mail->user->role?->name === $user->role?->name;
         });
     }
 
-    public function test_new_user_requires_a_unique_email_and_confirmed_initial_password(): void
+    public function test_new_user_requires_a_unique_email(): void
     {
         $administrator = $this->systemAdministrator([
             'email' => 'admin@busitema.ac.ug',
@@ -128,13 +152,68 @@ class UserControllerTest extends TestCase
 
         $response = $this->actingAs($administrator)->post(route('users.store'), $this->validUserData([
             'email' => 'ADMIN@BUSITEMA.AC.UG',
-            'password' => 'short',
-            'password_confirmation' => 'different',
         ]));
 
-        $response->assertSessionHasErrors(['email', 'password']);
+        $response->assertSessionHasErrors('email');
 
         $this->assertDatabaseCount('users', 1);
+    }
+
+    public function test_administrator_can_resend_a_fresh_setup_link_to_a_pending_user(): void
+    {
+        Mail::fake();
+        $this->freezeTime();
+        $administrator = $this->systemAdministrator();
+        $user = User::factory()->pendingPasswordSetup()->create([
+            'email' => 'pending@busitema.ac.ug',
+        ]);
+        $oldToken = Password::createToken($user);
+
+        $response = $this->actingAs($administrator)->post(route('users.password-setup.store', $user));
+
+        $response->assertSessionHas('status', 'A fresh password setup link was sent to pending@busitema.ac.ug.');
+
+        $this->assertSame(now()->toDateTimeString(), $user->fresh()->setup_email_sent_at?->toDateTimeString());
+        $this->assertFalse(Password::tokenExists($user, $oldToken));
+
+        Mail::assertSent(UserAccountCreated::class, function (UserAccountCreated $mail) use ($user): bool {
+            $setupToken = basename((string) parse_url($mail->setupUrl, PHP_URL_PATH));
+
+            return $mail->hasTo($user->email)
+                && $mail->user->is($user)
+                && Password::tokenExists($user, $setupToken);
+        });
+    }
+
+    public function test_setup_link_cannot_be_resent_after_password_setup_is_complete(): void
+    {
+        Mail::fake();
+        $administrator = $this->systemAdministrator();
+        $user = User::factory()->create([
+            'name' => 'Configured User',
+            'email' => 'configured@busitema.ac.ug',
+        ]);
+
+        $response = $this->actingAs($administrator)->post(route('users.password-setup.store', $user));
+
+        $response->assertSessionHasErrors('account_setup', 'Configured User has already completed password setup.');
+        Mail::assertNothingSent();
+    }
+
+    public function test_non_administrator_cannot_resend_a_password_setup_link(): void
+    {
+        Mail::fake();
+        $campusOfficer = User::factory()->create([
+            'role_id' => Role::factory()->create(['name' => 'Campus Property Officer'])->id,
+            'campus_id' => Campus::factory()->create()->id,
+        ]);
+        $pendingUser = User::factory()->pendingPasswordSetup()->create();
+
+        $this->actingAs($campusOfficer)
+            ->post(route('users.password-setup.store', $pendingUser))
+            ->assertForbidden();
+
+        Mail::assertNothingSent();
     }
 
     public function test_new_user_requires_a_unique_valid_username(): void
@@ -170,7 +249,7 @@ class UserControllerTest extends TestCase
         $response
             ->assertRedirect(route('users.create'))
             ->assertSessionHasErrors([
-                'email' => 'The account was not created because the sign-in email could not be sent. Check the SMTP settings and try again.',
+                'email' => 'The account was not created because the password setup email could not be sent. Check the SMTP settings and try again.',
             ]);
 
         $this->assertDatabaseMissing('users', [
@@ -184,8 +263,6 @@ class UserControllerTest extends TestCase
 
         $response = $this->actingAs($administrator)->post(route('users.store'), [
             'email' => 'new.user@busitema.ac.ug',
-            'password' => 'Valid26!',
-            'password_confirmation' => 'Valid26!',
         ]);
 
         $response->assertSessionHasErrors([
@@ -212,22 +289,6 @@ class UserControllerTest extends TestCase
         ]));
 
         $response->assertSessionHasErrors(['campus_id', 'org_unit_id', 'role_id']);
-
-        $this->assertDatabaseCount('users', 1);
-    }
-
-    #[DataProvider('invalidInitialPasswords')]
-    public function test_initial_password_requires_mixed_case_letters_numbers_and_symbols(string $password): void
-    {
-        $administrator = $this->systemAdministrator();
-
-        $response = $this->actingAs($administrator)->post(route('users.store'), $this->validUserData([
-            'email' => 'new.user@busitema.ac.ug',
-            'password' => $password,
-            'password_confirmation' => $password,
-        ]));
-
-        $response->assertSessionHasErrors('password');
 
         $this->assertDatabaseCount('users', 1);
     }
@@ -397,19 +458,6 @@ class UserControllerTest extends TestCase
     }
 
     /**
-     * @return array<string, array{string}>
-     */
-    public static function invalidInitialPasswords(): array
-    {
-        return [
-            'fewer than eight characters' => ['Aa1!aaa'],
-            'no uppercase letter' => ['lowercase26!'],
-            'no number' => ['ValidPassword!'],
-            'no symbol' => ['ValidPassword26'],
-        ];
-    }
-
-    /**
      * @param  array<string, mixed>  $overrides
      * @return array<string, mixed>
      */
@@ -426,8 +474,6 @@ class UserControllerTest extends TestCase
             'campus_id' => Campus::factory()->create()->id,
             'org_unit_id' => OrgUnit::factory()->create()->id,
             'role_id' => Role::factory()->create()->id,
-            'password' => 'Valid26!',
-            'password_confirmation' => 'Valid26!',
         ], $overrides);
     }
 

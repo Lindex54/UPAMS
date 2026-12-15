@@ -27,7 +27,10 @@ class NewPasswordController extends Controller
         $status = Password::reset(
             $request->safe()->only(['email', 'password', 'password_confirmation', 'token']),
             function (User $user, string $password): void {
-                $user->forceFill(['password' => $password]);
+                $user->forceFill([
+                    'password' => $password,
+                    'password_set_at' => now(),
+                ]);
                 $user->setRememberToken(Str::random(60));
                 $user->save();
 

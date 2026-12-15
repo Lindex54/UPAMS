@@ -31,6 +31,7 @@ class CreateSystemAdministratorTest extends TestCase
         $this->assertTrue($user->is_active);
         $this->assertTrue(Hash::check('Valid26!', $user->password));
         $this->assertNotSame('Valid26!', $user->password);
+        $this->assertNotNull($user->password_set_at);
     }
 
     public function test_command_refuses_to_create_another_initial_administrator(): void

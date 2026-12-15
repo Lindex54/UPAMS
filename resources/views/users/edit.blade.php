@@ -22,7 +22,7 @@
                 @csrf
                 @method('PUT')
 
-                @include('users._form', ['user' => $user, 'includePassword' => false])
+                @include('users._form', ['user' => $user])
 
                 <div class="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-6">
                     <a class="inline-flex min-h-11 items-center rounded-lg border border-border px-5 text-sm font-semibold text-busitema-deep-blue transition hover:border-busitema-blue hover:text-busitema-blue" href="{{ route('users.index') }}">Cancel</a>

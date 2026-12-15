@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
@@ -35,6 +37,8 @@ class UserController extends Controller
                 'org_unit_id',
                 'role_id',
                 'is_active',
+                'password_set_at',
+                'setup_email_sent_at',
                 'created_at',
             ])
             ->orderBy('name')
@@ -68,31 +72,37 @@ class UserController extends Controller
             'campus_id',
             'org_unit_id',
             'role_id',
-            'password',
         ]);
         $attributes['name'] = $this->fullName($attributes);
-        $initialPassword = $attributes['password'];
+        $attributes['password'] = Str::password(64);
 
         try {
-            DB::transaction(function () use ($attributes, $initialPassword): void {
+            DB::transaction(function () use ($attributes): void {
                 $user = User::create($attributes);
                 $user->loadMissing(['campus:id,name', 'role:id,name']);
+                $setupToken = Password::createToken($user);
+                $setupUrl = route('password.reset', [
+                    'token' => $setupToken,
+                    'email' => $user->email,
+                ]);
 
-                Mail::to($user)->send(new UserAccountCreated($user, $initialPassword));
+                Mail::to($user)->send(new UserAccountCreated($user, $setupUrl));
+
+                $user->forceFill(['setup_email_sent_at' => now()])->save();
             });
         } catch (TransportExceptionInterface $exception) {
             report($exception);
 
             return back()
-                ->withInput($request->except(['password', 'password_confirmation']))
+                ->withInput()
                 ->withErrors([
-                    'email' => 'The account was not created because the sign-in email could not be sent. Check the SMTP settings and try again.',
+                    'email' => 'The account was not created because the password setup email could not be sent. Check the SMTP settings and try again.',
                 ]);
         }
 
         return redirect()
             ->route('users.index')
-            ->with('status', 'User account created and sign-in email sent successfully.');
+            ->with('status', 'User account created and password setup email sent successfully.');
     }
 
     /**

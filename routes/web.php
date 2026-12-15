@@ -30,6 +30,7 @@ use App\Http\Controllers\Technician\EquipmentController as TechnicianEquipmentCo
 use App\Http\Controllers\Technician\FaultController as TechnicianFaultController;
 use App\Http\Controllers\Technician\WorkspaceController as TechnicianWorkspaceController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\UserPasswordSetupController;
 use App\Http\Controllers\UserStatusController;
 use App\Http\Middleware\EnsureSystemAdministrator;
 use App\Http\Middleware\EnsureUserIsActive;
@@ -72,6 +73,9 @@ Route::middleware('auth')->group(function (): void {
         });
 
         Route::middleware(EnsureSystemAdministrator::class)->group(function (): void {
+            Route::post('/users/{user}/password-setup', [UserPasswordSetupController::class, 'store'])
+                ->middleware('throttle:10,1')
+                ->name('users.password-setup.store');
             Route::patch('/users/{user}/status', UserStatusController::class)->name('users.status.update');
             Route::resource('users', UserController::class)->only(['index', 'create', 'store', 'edit', 'update']);
             Route::resource('campuses', CampusController::class)->except(['destroy']);

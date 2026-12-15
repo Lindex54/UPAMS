@@ -50,7 +50,7 @@ class PasswordResetTest extends TestCase
     public function test_password_can_be_reset_with_a_valid_token(): void
     {
         Notification::fake();
-        $user = User::factory()->create([
+        $user = User::factory()->pendingPasswordSetup()->create([
             'email' => 'staff@busitema.ac.ug',
             'password' => 'OldValid26!',
             'remember_token' => 'old-token',
@@ -86,6 +86,7 @@ class PasswordResetTest extends TestCase
 
         $this->assertTrue(Hash::check('NewValid26!', $user->password));
         $this->assertNotSame('old-token', $user->remember_token);
+        $this->assertNotNull($user->password_set_at);
     }
 
     public function test_invalid_reset_token_does_not_change_the_password(): void

@@ -64,12 +64,13 @@ class CreateSystemAdministrator extends Command
             return self::FAILURE;
         }
 
-        User::create([
+        $user = User::create([
             'name' => $name,
             'username' => $username,
             'email' => $email,
             'password' => $password,
         ]);
+        $user->forceFill(['password_set_at' => now()])->save();
 
         $this->info('The initial UPAMS System Administrator account was created successfully.');
 

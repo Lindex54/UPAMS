@@ -9,7 +9,6 @@ use App\Models\User;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\Rules\Password;
 
 class StoreUserRequest extends FormRequest
 {
@@ -47,12 +46,6 @@ class StoreUserRequest extends FormRequest
             'campus_id' => ['required', 'integer', Rule::exists(Campus::class, 'id')],
             'org_unit_id' => ['required', 'integer', Rule::exists(OrgUnit::class, 'id')],
             'role_id' => ['required', 'integer', Rule::exists(Role::class, 'id')],
-            'password' => [
-                'required',
-                'string',
-                'confirmed',
-                Password::min(8)->letters()->mixedCase()->numbers()->symbols(),
-            ],
         ];
     }
 
