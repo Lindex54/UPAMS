@@ -58,7 +58,7 @@
                                         </span>
                                         <div>
                                             <p class="font-semibold text-heading">{{ $user->name }}</p>
-                                            <p class="mt-0.5 text-xs text-body-text">{{ $user->email }}</p>
+                                            <p class="mt-0.5 text-xs text-body-text">{{ '@'.$user->username }} · {{ $user->email }}</p>
                                             @if ($user->role || $user->campus)
                                                 <p class="mt-1 text-xs text-body-text">
                                                     {{ collect([$user->role?->name, $user->campus?->name])->filter()->implode(' · ') }}

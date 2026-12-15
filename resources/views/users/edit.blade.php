@@ -9,7 +9,7 @@
             <div>
                 <p class="text-sm font-semibold tracking-[0.12em] text-busitema-blue uppercase">System Administration</p>
                 <h2 class="mt-2 text-2xl font-semibold text-heading">Edit user details</h2>
-                <p class="mt-2 text-sm leading-6 text-body-text">Update the account name or email address. Account status is managed from the Users list.</p>
+                <p class="mt-2 text-sm leading-6 text-body-text">Update the account profile, username, or email address. Account status is managed from the Users list.</p>
             </div>
 
             @if ($errors->any())

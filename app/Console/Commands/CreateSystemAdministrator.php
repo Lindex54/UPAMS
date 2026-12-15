@@ -27,17 +27,20 @@ class CreateSystemAdministrator extends Command
         }
 
         $name = trim((string) $this->ask('Full name'));
+        $username = Str::lower(trim((string) $this->ask('Username')));
         $email = Str::lower(trim((string) $this->ask('Email address')));
         $password = (string) $this->secret('Initial password (minimum 8 characters with uppercase, lowercase, numbers, and symbols)');
         $passwordConfirmation = (string) $this->secret('Confirm initial password');
 
         $validator = Validator::make([
             'name' => $name,
+            'username' => $username,
             'email' => $email,
             'password' => $password,
             'password_confirmation' => $passwordConfirmation,
         ], [
             'name' => ['required', 'string', 'max:255'],
+            'username' => ['required', 'string', 'min:3', 'max:50', 'regex:/^[a-z0-9][a-z0-9._-]*$/', Rule::unique(User::class)],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique(User::class)],
             'password' => [
                 'required',
@@ -55,7 +58,7 @@ class CreateSystemAdministrator extends Command
             return self::FAILURE;
         }
 
-        if (! $this->confirm("Create the initial System Administrator account for {$email}?", true)) {
+        if (! $this->confirm("Create the initial System Administrator account {$username} for {$email}?", true)) {
             $this->warn('Account creation cancelled.');
 
             return self::FAILURE;
@@ -63,6 +66,7 @@ class CreateSystemAdministrator extends Command
 
         User::create([
             'name' => $name,
+            'username' => $username,
             'email' => $email,
             'password' => $password,
         ]);

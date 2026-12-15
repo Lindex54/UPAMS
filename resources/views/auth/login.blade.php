@@ -5,7 +5,7 @@
 @section('content')
     <div
         class="grid min-h-dvh bg-busitema-white lg:grid-cols-[minmax(22rem,0.88fr)_minmax(34rem,1.12fr)]"
-        x-data="{ showPassword: false, showRecoveryHelp: false }"
+        x-data="{ showPassword: false }"
     >
         <section class="hidden bg-busitema-blue px-10 py-12 text-white lg:flex lg:flex-col xl:px-16 xl:py-14">
             <div>
@@ -64,22 +64,23 @@
                         @csrf
 
                         <div>
-                            <label class="mb-2 block text-sm font-semibold text-heading" for="email">Email address</label>
+                            <label class="mb-2 block text-sm font-semibold text-heading" for="login">Username or email</label>
                             <input
-                                class="block w-full rounded-lg border bg-white px-4 py-3 text-base text-heading outline-none transition placeholder:text-body-text/60 focus:border-busitema-blue focus:ring-3 focus:ring-busitema-blue/15 @error('email') border-red-400 @else border-border @enderror"
-                                id="email"
-                                name="email"
-                                type="email"
-                                value="{{ old('email') }}"
-                                placeholder="name@busitema.ac.ug"
+                                class="block w-full rounded-lg border bg-white px-4 py-3 text-base text-heading outline-none transition placeholder:text-body-text/60 focus:border-busitema-blue focus:ring-3 focus:ring-busitema-blue/15 @error('login') border-red-400 @else border-border @enderror"
+                                id="login"
+                                name="login"
+                                type="text"
+                                value="{{ old('login') }}"
+                                placeholder="Enter your username"
                                 autocomplete="username"
-                                inputmode="email"
+                                autocapitalize="none"
+                                spellcheck="false"
                                 required
                                 autofocus
-                                @error('email') aria-invalid="true" aria-describedby="email-error" @enderror
+                                @error('login') aria-invalid="true" aria-describedby="login-error" @enderror
                             >
-                            @error('email')
-                                <p class="mt-2 text-sm text-red-600" id="email-error">{{ $message }}</p>
+                            @error('login')
+                                <p class="mt-2 text-sm text-red-600" id="login-error">{{ $message }}</p>
                             @enderror
                         </div>
 
@@ -130,26 +131,12 @@
                                 <span>Remember me</span>
                             </label>
 
-                            <button
+                            <a
                                 class="text-sm font-semibold text-busitema-blue underline-offset-4 transition hover:text-busitema-deep-blue hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-busitema-blue"
-                                type="button"
-                                @click="showRecoveryHelp = ! showRecoveryHelp"
-                                :aria-expanded="showRecoveryHelp"
-                                aria-controls="password-assistance"
+                                href="{{ route('password.request') }}"
                             >
                                 Forgot password?
-                            </button>
-                        </div>
-
-                        <div
-                            x-cloak
-                            x-show="showRecoveryHelp"
-                            x-transition.opacity.duration.150ms
-                            class="rounded-lg border border-busitema-gold/50 bg-busitema-gold/10 px-4 py-3 text-sm leading-6 text-busitema-deep-blue"
-                            id="password-assistance"
-                            role="status"
-                        >
-                            Contact your Property Management system administrator to securely reset your university account password.
+                            </a>
                         </div>
 
                         <button

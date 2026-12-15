@@ -5,6 +5,7 @@ Before planning or editing, find the row whose globs match the file's path and r
 | Applies to | Rule file |
 | --- | --- |
 | app/{Http/Controllers/Core,Http/Requests,Services}/**/*Property*.php,resources/views/asset-management/**/*.blade.php | .ai/rules/asset-management.md |
+| app/{Http/Controllers/Auth,Http/Requests/Auth,Models/User.php}/**/*.php,routes/web.php,resources/views/auth/*.blade.php | .ai/rules/auth.md |
 | app/{Console,Services}/**/*UgandaLocation*.php | .ai/rules/console-services.md |
 | app/Http/Controllers/**/*.php | .ai/rules/controllers.md |
 | app/{Http/Controllers/Technician,Http/Requests/Technician,Services}/**/*.php,resources/views/technician/equipment/*.blade.php | .ai/rules/equipment.md |
@@ -14,4 +15,5 @@ Before planning or editing, find the row whose globs match the file's path and r
 | app/Http/{Middleware,Requests,Controllers}/**/*.php,routes/web.php,resources/views/{layouts,components}/**/*.blade.php | .ai/rules/layoutscomponents.md |
 | app/Models/** | .ai/rules/models.md |
 | app/{Http/Controllers/Finance,Http/Requests,Policies,Services,Models}/**/*{Invoice,Billing}*.php, app/{Http/Controllers/Finance,Http/Requests,Policies,Services,Models}/**/*{Payment,Billing}*.php | .ai/rules/requests-policies-services-models.md |
+| app/{Http/Controllers/Auth,Http/Requests/Auth}/**/*.php,app/Models/User.php,routes/web.php,resources/views/auth/*.blade.php | .ai/rules/views-auth.md |
 | app/Services/GisFeatureService.php,resources/views/gis/*.blade.php | .ai/rules/views-gis.md |

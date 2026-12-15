@@ -32,6 +32,14 @@ class UpdateUserRequest extends FormRequest
             'first_name' => ['required', 'string', 'max:255'],
             'middle_name' => ['nullable', 'string', 'max:255'],
             'last_name' => ['required', 'string', 'max:255'],
+            'username' => [
+                'required',
+                'string',
+                'min:3',
+                'max:50',
+                'regex:/^[a-z0-9][a-z0-9._-]*$/',
+                Rule::unique(User::class)->ignore($this->route('user')),
+            ],
             'email' => [
                 'required',
                 'string',
@@ -50,6 +58,7 @@ class UpdateUserRequest extends FormRequest
     protected function prepareForValidation(): void
     {
         $this->merge([
+            'username' => Str::lower(trim($this->string('username')->toString())),
             'email' => Str::lower(trim($this->string('email')->toString())),
             'telephone' => trim($this->string('telephone')->toString()),
         ]);

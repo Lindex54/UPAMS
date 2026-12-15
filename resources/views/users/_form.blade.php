@@ -41,7 +41,27 @@
         @enderror
     </div>
 
-    <div class="sm:col-span-2">
+    <div>
+        <label class="mb-2 block text-sm font-semibold text-heading" for="username">Username</label>
+        <input
+            class="block w-full rounded-lg border bg-white px-4 py-3 text-base text-heading outline-none transition placeholder:text-body-text/60 focus:border-busitema-blue focus:ring-3 focus:ring-busitema-blue/15 @error('username') border-red-400 @else border-border @enderror"
+            id="username"
+            name="username"
+            type="text"
+            value="{{ old('username', $user?->username) }}"
+            placeholder="firstname.lastname"
+            autocomplete="username"
+            spellcheck="false"
+            required
+            @error('username') aria-invalid="true" aria-describedby="username-error" @enderror
+        >
+        @error('username')
+            <p class="mt-2 text-sm text-red-600" id="username-error">{{ $message }}</p>
+        @enderror
+        <p class="mt-2 text-xs leading-5 text-body-text">Use 3–50 lowercase letters, numbers, dots, underscores, or hyphens.</p>
+    </div>
+
+    <div>
         <label class="mb-2 block text-sm font-semibold text-heading" for="email">Email address</label>
         <input
             class="block w-full rounded-lg border bg-white px-4 py-3 text-base text-heading outline-none transition placeholder:text-body-text/60 focus:border-busitema-blue focus:ring-3 focus:ring-busitema-blue/15 @error('email') border-red-400 @else border-border @enderror"

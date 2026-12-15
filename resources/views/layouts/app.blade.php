@@ -55,7 +55,11 @@
                     <div class="hidden items-center gap-3 sm:flex">
                         <div class="text-right">
                             <p class="text-sm font-semibold text-heading">{{ auth()->user()->name }}</p>
-                            <p class="text-xs text-body-text">@yield('user-role', auth()->user()->role?->name ?? 'User')</p>
+                            <p class="text-xs text-body-text">
+                                <span>{{ '@'.(auth()->user()->username ?: auth()->user()->email) }}</span>
+                                <span aria-hidden="true"> · </span>
+                                <span>@yield('user-role', auth()->user()->role?->name ?? 'User')</span>
+                            </p>
                         </div>
                         <div class="flex size-10 items-center justify-center rounded-full bg-busitema-blue text-sm font-semibold text-white" aria-hidden="true">
                             {{ str(auth()->user()->name)->substr(0, 1)->upper() }}

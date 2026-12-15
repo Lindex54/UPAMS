@@ -2,13 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Mail\UserAccountCreated;
 use App\Models\Campus;
 use App\Models\OrgUnit;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Tests\TestCase;
 
 class UserControllerTest extends TestCase
@@ -60,6 +63,7 @@ class UserControllerTest extends TestCase
             ->assertSee('Middle Name')
             ->assertSee('Last Name')
             ->assertSee('Telephone Number')
+            ->assertSee('Username')
             ->assertSee('Position / Job Title')
             ->assertSee($campus->name)
             ->assertSee($orgUnit->name)
@@ -75,11 +79,13 @@ class UserControllerTest extends TestCase
     public function test_user_can_be_created_with_a_hashed_initial_password(): void
     {
         $administrator = $this->systemAdministrator();
+        Mail::fake();
 
         $attributes = $this->validUserData([
             'first_name' => 'Godwin',
             'middle_name' => 'M',
             'last_name' => 'Akello',
+            'username' => ' GODWIN.AKELLO ',
             'email' => ' FINANCE@BUSITEMA.AC.UG ',
         ]);
 
@@ -87,7 +93,7 @@ class UserControllerTest extends TestCase
 
         $response
             ->assertRedirect(route('users.index'))
-            ->assertSessionHas('status', 'User account created successfully.');
+            ->assertSessionHas('status', 'User account created and sign-in email sent successfully.');
 
         $user = User::query()->where('email', 'finance@busitema.ac.ug')->firstOrFail();
 
@@ -95,6 +101,7 @@ class UserControllerTest extends TestCase
         $this->assertSame('Godwin', $user->first_name);
         $this->assertSame('M', $user->middle_name);
         $this->assertSame('Akello', $user->last_name);
+        $this->assertSame('godwin.akello', $user->username);
         $this->assertSame('+256 700 000000', $user->telephone);
         $this->assertSame('Finance Officer', $user->position);
         $this->assertSame($attributes['campus_id'], $user->campus_id);
@@ -103,6 +110,14 @@ class UserControllerTest extends TestCase
         $this->assertTrue($user->is_active);
         $this->assertTrue(Hash::check('Valid26!', $user->password));
         $this->assertNotSame('Valid26!', $user->password);
+
+        Mail::assertSent(UserAccountCreated::class, function (UserAccountCreated $mail) use ($user): bool {
+            return $mail->hasTo($user->email)
+                && $mail->user->is($user)
+                && $mail->user->username === 'godwin.akello'
+                && $mail->initialPassword === 'Valid26!'
+                && $mail->user->role?->name === $user->role?->name;
+        });
     }
 
     public function test_new_user_requires_a_unique_email_and_confirmed_initial_password(): void
@@ -122,6 +137,47 @@ class UserControllerTest extends TestCase
         $this->assertDatabaseCount('users', 1);
     }
 
+    public function test_new_user_requires_a_unique_valid_username(): void
+    {
+        $administrator = $this->systemAdministrator(['username' => 'existing.user']);
+
+        $duplicate = $this->actingAs($administrator)->post(route('users.store'), $this->validUserData([
+            'username' => ' EXISTING.USER ',
+        ]));
+
+        $duplicate->assertSessionHasErrors('username');
+
+        $invalid = $this->actingAs($administrator)->post(route('users.store'), $this->validUserData([
+            'username' => 'invalid username!',
+        ]));
+
+        $invalid->assertSessionHasErrors('username');
+        $this->assertDatabaseCount('users', 1);
+    }
+
+    public function test_user_is_not_created_when_the_sign_in_email_cannot_be_sent(): void
+    {
+        $administrator = $this->systemAdministrator();
+        Mail::shouldReceive('to')
+            ->once()
+            ->andThrow(new TransportException('SMTP connection unavailable.'));
+
+        $response = $this
+            ->actingAs($administrator)
+            ->from(route('users.create'))
+            ->post(route('users.store'), $this->validUserData());
+
+        $response
+            ->assertRedirect(route('users.create'))
+            ->assertSessionHasErrors([
+                'email' => 'The account was not created because the sign-in email could not be sent. Check the SMTP settings and try again.',
+            ]);
+
+        $this->assertDatabaseMissing('users', [
+            'email' => 'finance.officer@busitema.ac.ug',
+        ]);
+    }
+
     public function test_new_user_requires_profile_and_scope_information(): void
     {
         $administrator = $this->systemAdministrator();
@@ -135,6 +191,7 @@ class UserControllerTest extends TestCase
         $response->assertSessionHasErrors([
             'first_name',
             'last_name',
+            'username',
             'telephone',
             'campus_id',
             'org_unit_id',
@@ -189,6 +246,7 @@ class UserControllerTest extends TestCase
             'first_name' => 'Updated',
             'middle_name' => null,
             'last_name' => 'Name',
+            'username' => ' UPDATED.USER ',
             'email' => ' UPDATED@BUSITEMA.AC.UG ',
             'password' => 'unexpected-password',
             'is_active' => false,
@@ -205,6 +263,7 @@ class UserControllerTest extends TestCase
         $this->assertSame('Updated Name', $user->name);
         $this->assertSame('Updated', $user->first_name);
         $this->assertSame('Name', $user->last_name);
+        $this->assertSame('updated.user', $user->username);
         $this->assertSame($attributes['campus_id'], $user->campus_id);
         $this->assertSame($attributes['org_unit_id'], $user->org_unit_id);
         $this->assertSame($attributes['role_id'], $user->role_id);
@@ -213,19 +272,27 @@ class UserControllerTest extends TestCase
         $this->assertTrue($user->is_active);
     }
 
-    public function test_user_update_rejects_another_accounts_email_address(): void
+    public function test_user_update_rejects_another_accounts_email_address_and_username(): void
     {
         $administrator = $this->systemAdministrator();
-        $existingUser = User::factory()->create(['email' => 'existing@busitema.ac.ug']);
-        $user = User::factory()->create(['email' => 'original@busitema.ac.ug']);
+        $existingUser = User::factory()->create([
+            'username' => 'existing.user',
+            'email' => 'existing@busitema.ac.ug',
+        ]);
+        $user = User::factory()->create([
+            'username' => 'original.user',
+            'email' => 'original@busitema.ac.ug',
+        ]);
 
         $response = $this->actingAs($administrator)->put(route('users.update', $user), $this->validUserData([
+            'username' => $existingUser->username,
             'email' => $existingUser->email,
         ]));
 
-        $response->assertSessionHasErrors('email');
+        $response->assertSessionHasErrors(['username', 'email']);
 
         $this->assertSame('original@busitema.ac.ug', $user->fresh()->email);
+        $this->assertSame('original.user', $user->fresh()->username);
     }
 
     public function test_user_account_can_be_deactivated(): void
@@ -294,11 +361,11 @@ class UserControllerTest extends TestCase
         ]);
 
         $response = $this->post(route('login.store'), [
-            'email' => $user->email,
+            'login' => $user->username,
             'password' => 'correct-password',
         ]);
 
-        $response->assertSessionHasErrors('email', __('auth.failed'));
+        $response->assertSessionHasErrors('login', __('auth.failed'));
 
         $this->assertGuest();
     }
@@ -352,6 +419,7 @@ class UserControllerTest extends TestCase
             'first_name' => 'Finance',
             'middle_name' => null,
             'last_name' => 'Officer',
+            'username' => 'finance.officer',
             'email' => 'finance.officer@busitema.ac.ug',
             'telephone' => '+256 700 000000',
             'position' => 'Finance Officer',

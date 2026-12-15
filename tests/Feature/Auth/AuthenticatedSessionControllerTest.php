@@ -22,18 +22,18 @@ class AuthenticatedSessionControllerTest extends TestCase
             ->assertSee('University Property and')
             ->assertSee('Asset Management System')
             ->assertSee('images/busitema-logo.png', escape: false)
-            ->assertSee('Email address')
+            ->assertSee('Username or email')
             ->assertSee('Forgot password?')
             ->assertSee('Sign in to Property Management');
     }
 
-    public function test_login_requires_an_email_address_and_password(): void
+    public function test_login_requires_a_username_or_email_and_password(): void
     {
         $response = $this->from(route('login'))->post(route('login.store'));
 
         $response
             ->assertRedirect(route('login'))
-            ->assertSessionHasErrors(['email', 'password']);
+            ->assertSessionHasErrors(['login', 'password']);
 
         $this->assertGuest();
     }
@@ -46,7 +46,7 @@ class AuthenticatedSessionControllerTest extends TestCase
 
         $response
             ->assertSee('Please check the highlighted details and try again.')
-            ->assertSee('The email field is required.')
+            ->assertSee('The username or email field is required.')
             ->assertSee('The password field is required.');
     }
 
@@ -61,7 +61,7 @@ class AuthenticatedSessionControllerTest extends TestCase
             ->followingRedirects()
             ->from(route('login'))
             ->post(route('login.store'), [
-                'email' => $user->email,
+                'login' => $user->username,
                 'password' => 'incorrect-password',
             ]);
 
@@ -76,13 +76,14 @@ class AuthenticatedSessionControllerTest extends TestCase
     public function test_valid_credentials_authenticate_and_redirect_to_the_dashboard(): void
     {
         $user = User::factory()->create([
+            'username' => 'staff.member',
             'email' => 'staff@busitema.ac.ug',
             'password' => 'correct-password',
             'remember_token' => null,
         ]);
 
         $response = $this->post(route('login.store'), [
-            'email' => $user->email,
+            'login' => $user->username,
             'password' => 'correct-password',
             'remember' => true,
         ]);
@@ -95,11 +96,43 @@ class AuthenticatedSessionControllerTest extends TestCase
         $this->assertNotNull($user->fresh()->remember_token);
     }
 
+    public function test_username_login_ignores_capitalization_and_surrounding_spaces(): void
+    {
+        $financeOfficer = User::factory()->create([
+            'username' => 'finance.officer',
+            'email' => 'finance.officer@busitema.ac.ug',
+            'password' => 'correct-password',
+            'role_id' => Role::query()->firstOrCreate(['name' => 'Finance Officer'])->id,
+        ]);
+
+        $this->post(route('login.store'), [
+            'login' => ' FINANCE.OFFICER ',
+            'password' => 'correct-password',
+        ])->assertRedirect(route('finance.dashboard'));
+
+        $this->assertAuthenticatedAs($financeOfficer);
+    }
+
+    public function test_email_address_remains_a_supported_login_identifier(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'staff@busitema.ac.ug',
+            'password' => 'correct-password',
+        ]);
+
+        $this->post(route('login.store'), [
+            'login' => ' STAFF@BUSITEMA.AC.UG ',
+            'password' => 'correct-password',
+        ])->assertRedirect(route('dashboard'));
+
+        $this->assertAuthenticatedAs($user);
+    }
+
     public function test_it_technician_lands_on_the_ict_dashboard_after_login(): void
     {
         $technician = $this->technician();
 
-        $this->post(route('login.store'), ['email' => $technician->email, 'password' => 'correct-password'])
+        $this->post(route('login.store'), ['login' => $technician->username, 'password' => 'correct-password'])
             ->assertRedirect(route('technician.dashboard'));
 
         $this->assertAuthenticatedAs($technician);
@@ -114,7 +147,7 @@ class AuthenticatedSessionControllerTest extends TestCase
         ]);
 
         $this->post(route('login.store'), [
-            'email' => $staffMember->email,
+            'login' => $staffMember->username,
             'password' => 'correct-password',
         ])->assertRedirect(route($routeName));
 
@@ -127,7 +160,7 @@ class AuthenticatedSessionControllerTest extends TestCase
 
         $this->get(route('operations.beneficiaries.create'))->assertRedirect(route('login'));
 
-        $this->post(route('login.store'), ['email' => $technician->email, 'password' => 'correct-password'])
+        $this->post(route('login.store'), ['login' => $technician->username, 'password' => 'correct-password'])
             ->assertRedirect(route('technician.dashboard'));
     }
 
@@ -137,7 +170,7 @@ class AuthenticatedSessionControllerTest extends TestCase
 
         $this->get(route('technician.faults.index'))->assertRedirect(route('login'));
 
-        $this->post(route('login.store'), ['email' => $technician->email, 'password' => 'correct-password'])
+        $this->post(route('login.store'), ['login' => $technician->username, 'password' => 'correct-password'])
             ->assertRedirect(route('technician.faults.index'));
     }
 
@@ -147,7 +180,7 @@ class AuthenticatedSessionControllerTest extends TestCase
 
         $this->get(route('operations.beneficiaries.create'))->assertRedirect(route('login'));
 
-        $this->post(route('login.store'), ['email' => $user->email, 'password' => 'correct-password'])
+        $this->post(route('login.store'), ['login' => $user->username, 'password' => 'correct-password'])
             ->assertRedirect(route('operations.beneficiaries.create'));
     }
 
@@ -158,6 +191,15 @@ class AuthenticatedSessionControllerTest extends TestCase
         $response = $this->actingAs($user)->get(route('login'));
 
         $response->assertRedirect(route('dashboard'));
+    }
+
+    public function test_authenticated_dashboard_header_displays_the_username(): void
+    {
+        $user = User::factory()->create(['username' => 'dashboard.user']);
+
+        $this->actingAs($user)
+            ->get(route('dashboard'))
+            ->assertSee('@dashboard.user');
     }
 
     #[DataProvider('internalRoutes')]

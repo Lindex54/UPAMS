@@ -22,10 +22,25 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'string', 'email'],
+            'login' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string'],
             'remember' => ['sometimes', 'boolean'],
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return ['login' => 'username or email'];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $login = $this->input('login', $this->input('email', ''));
+
+        $this->merge(['login' => Str::lower(trim(is_string($login) ? $login : ''))]);
     }
 
     /**
@@ -35,15 +50,18 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
+        $login = $this->string('login')->toString();
+        $identifier = filter_var($login, FILTER_VALIDATE_EMAIL) ? 'email' : 'username';
+
         if (! Auth::attempt([
-            'email' => $this->string('email')->toString(),
+            $identifier => $login,
             'password' => $this->string('password')->toString(),
             'is_active' => true,
         ], $this->boolean('remember'))) {
             RateLimiter::hit($this->throttleKey());
 
             throw ValidationException::withMessages([
-                'email' => trans('auth.failed'),
+                'login' => trans('auth.failed'),
             ]);
         }
 
@@ -64,7 +82,7 @@ class LoginRequest extends FormRequest
         $seconds = RateLimiter::availableIn($this->throttleKey());
 
         throw ValidationException::withMessages([
-            'email' => trans('auth.throttle', [
+            'login' => trans('auth.throttle', [
                 'seconds' => $seconds,
                 'minutes' => ceil($seconds / 60),
             ]),
@@ -73,6 +91,6 @@ class LoginRequest extends FormRequest
 
     private function throttleKey(): string
     {
-        return Str::transliterate(Str::lower($this->string('email')).'|'.$this->ip());
+        return Str::transliterate($this->string('login')->lower().'|'.$this->ip());
     }
 }

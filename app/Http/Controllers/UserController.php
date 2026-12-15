@@ -4,13 +4,17 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreUserRequest;
 use App\Http\Requests\UpdateUserRequest;
+use App\Mail\UserAccountCreated;
 use App\Models\Campus;
 use App\Models\OrgUnit;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\View\View;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 class UserController extends Controller
 {
@@ -24,6 +28,7 @@ class UserController extends Controller
             ->select([
                 'id',
                 'name',
+                'username',
                 'email',
                 'position',
                 'campus_id',
@@ -56,6 +61,7 @@ class UserController extends Controller
             'first_name',
             'middle_name',
             'last_name',
+            'username',
             'email',
             'telephone',
             'position',
@@ -65,12 +71,28 @@ class UserController extends Controller
             'password',
         ]);
         $attributes['name'] = $this->fullName($attributes);
+        $initialPassword = $attributes['password'];
 
-        User::create($attributes);
+        try {
+            DB::transaction(function () use ($attributes, $initialPassword): void {
+                $user = User::create($attributes);
+                $user->loadMissing(['campus:id,name', 'role:id,name']);
+
+                Mail::to($user)->send(new UserAccountCreated($user, $initialPassword));
+            });
+        } catch (TransportExceptionInterface $exception) {
+            report($exception);
+
+            return back()
+                ->withInput($request->except(['password', 'password_confirmation']))
+                ->withErrors([
+                    'email' => 'The account was not created because the sign-in email could not be sent. Check the SMTP settings and try again.',
+                ]);
+        }
 
         return redirect()
             ->route('users.index')
-            ->with('status', 'User account created successfully.');
+            ->with('status', 'User account created and sign-in email sent successfully.');
     }
 
     /**
@@ -93,6 +115,7 @@ class UserController extends Controller
             'first_name',
             'middle_name',
             'last_name',
+            'username',
             'email',
             'telephone',
             'position',

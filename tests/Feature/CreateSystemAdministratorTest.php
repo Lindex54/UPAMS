@@ -15,16 +15,18 @@ class CreateSystemAdministratorTest extends TestCase
     {
         $this->artisan('upams:create-system-administrator')
             ->expectsQuestion('Full name', 'Initial Administrator')
+            ->expectsQuestion('Username', 'Initial.Admin')
             ->expectsQuestion('Email address', ' ADMIN@BUSITEMA.AC.UG ')
             ->expectsQuestion('Initial password (minimum 8 characters with uppercase, lowercase, numbers, and symbols)', 'Valid26!')
             ->expectsQuestion('Confirm initial password', 'Valid26!')
-            ->expectsConfirmation('Create the initial System Administrator account for admin@busitema.ac.ug?', 'yes')
+            ->expectsConfirmation('Create the initial System Administrator account initial.admin for admin@busitema.ac.ug?', 'yes')
             ->expectsOutput('The initial UPAMS System Administrator account was created successfully.')
             ->assertSuccessful();
 
         $user = User::query()->sole();
 
         $this->assertSame('Initial Administrator', $user->name);
+        $this->assertSame('initial.admin', $user->username);
         $this->assertSame('admin@busitema.ac.ug', $user->email);
         $this->assertTrue($user->is_active);
         $this->assertTrue(Hash::check('Valid26!', $user->password));
@@ -47,6 +49,7 @@ class CreateSystemAdministratorTest extends TestCase
     {
         $this->artisan('upams:create-system-administrator')
             ->expectsQuestion('Full name', 'Initial Administrator')
+            ->expectsQuestion('Username', 'initial.admin')
             ->expectsQuestion('Email address', 'admin@busitema.ac.ug')
             ->expectsQuestion('Initial password (minimum 8 characters with uppercase, lowercase, numbers, and symbols)', 'short')
             ->expectsQuestion('Confirm initial password', 'short')
