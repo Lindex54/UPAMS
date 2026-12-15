@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Agreement;
 use App\Models\Beneficiary;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -55,6 +56,9 @@ class OperationsDesignTest extends TestCase
         array $expectedContent,
     ): void {
         Beneficiary::factory()->create(['reference' => $parameters['record'] ?? 'PREVIEW-001']);
+        if (str_starts_with($routeName, 'operations.agreements.') && isset($parameters['record'])) {
+            Agreement::factory()->create(['reference' => $parameters['record']]);
+        }
         $user = User::factory()->make(['is_active' => true]);
 
         $response = $this->actingAs($user)->get(route($routeName, $parameters));
@@ -73,6 +77,9 @@ class OperationsDesignTest extends TestCase
         array $expectedContent,
     ): void {
         Beneficiary::factory()->create(['reference' => 'PREVIEW-001']);
+        if ($module === 'agreements') {
+            Agreement::factory()->create(['reference' => 'PREVIEW-001']);
+        }
         $user = User::factory()->make(['is_active' => true]);
 
         $response = $this->actingAs($user)->get(route("operations.{$module}.show", ['record' => 'PREVIEW-001']));
@@ -125,6 +132,14 @@ class OperationsDesignTest extends TestCase
 
                 if ($module === 'beneficiaries' && $page === 'edit') {
                     $expectedContent = ['Audit provenance', 'Record accountability', 'Save changes', 'Location validation active'];
+                }
+
+                if ($module === 'agreements' && $page === 'create') {
+                    $expectedContent = ['Record information', 'Administration & control', 'Laravel form', 'Save as draft'];
+                }
+
+                if ($module === 'agreements' && $page === 'edit') {
+                    $expectedContent = ['Audit provenance', 'Record accountability', 'Save changes', 'Laravel form'];
                 }
 
                 $cases["{$module} {$page} page"] = [

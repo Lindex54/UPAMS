@@ -1,7 +1,17 @@
 @php
     $beneficiaryRecord = $beneficiary ?? null;
+    $agreementRecord = $agreement ?? null;
     $isPersistentBeneficiary = $module === 'beneficiaries';
-    $canPersist = $isPersistentBeneficiary && (! $isEdit || $beneficiaryRecord !== null);
+    $isPersistentAgreement = $module === 'agreements';
+    $canPersist = ($isPersistentBeneficiary && (! $isEdit || $beneficiaryRecord !== null))
+        || ($isPersistentAgreement && (! $isEdit || $agreementRecord !== null));
+    $formAction = match (true) {
+        $isPersistentBeneficiary && $isEdit => route('operations.beneficiaries.update', $beneficiaryRecord),
+        $isPersistentBeneficiary => route('operations.beneficiaries.store'),
+        $isPersistentAgreement && $isEdit => route('operations.agreements.update', $agreementRecord),
+        $isPersistentAgreement => route('operations.agreements.store'),
+        default => null,
+    };
 @endphp
 
 <div class="mx-auto flex max-w-6xl flex-col gap-6">
@@ -14,7 +24,7 @@
             <div class="absolute -top-16 right-4 size-52 rounded-full bg-white/10 blur-3xl" aria-hidden="true"></div>
             <div class="relative flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
                 <div><p class="text-xs font-semibold tracking-[0.14em] text-busitema-gold uppercase">System Administrator · {{ $design['title'] }}</p><h2 class="mt-2 text-2xl font-semibold text-white sm:text-3xl">{{ $isEdit ? 'Edit '.$design['singular'] : $design['action'] }}</h2><p class="mt-2 max-w-3xl text-sm leading-6 text-white/75">{{ $isEdit ? 'Review metadata, update status, and manage this record across its operational lifecycle.' : 'Capture a new university-wide operations record using realistic administrative fields.' }}</p></div>
-                <span class="inline-flex w-fit rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-white/80">{{ $canPersist ? 'Laravel form · Location validation active' : 'Frontend preview · No data will be saved' }}</span>
+                <span class="inline-flex w-fit rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-medium text-white/80">{{ $isPersistentBeneficiary ? 'Laravel form · Location validation active' : ($isPersistentAgreement ? 'Laravel form · Database persistence active' : 'Frontend preview · No data will be saved') }}</span>
             </div>
         </div>
     </section>
@@ -36,12 +46,12 @@
 
     @if ($errors->any())
         <div class="rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-800" role="alert">
-            <p class="font-semibold">Please correct the highlighted beneficiary information.</p>
+            <p class="font-semibold">Please correct the highlighted record information.</p>
             <ul class="mt-2 list-disc space-y-1 pl-5">@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
         </div>
     @endif
 
-    <form class="flex flex-col gap-6" enctype="multipart/form-data" @if ($canPersist) method="POST" action="{{ $isEdit ? route('operations.beneficiaries.update', $beneficiaryRecord) : route('operations.beneficiaries.store') }}" @else onsubmit="return false" @endif>
+    <form class="flex flex-col gap-6" enctype="multipart/form-data" @if ($canPersist) method="POST" action="{{ $formAction }}" @else onsubmit="return false" @endif>
         @if ($canPersist)
             @csrf
             @if ($isEdit) @method('PUT') @endif
@@ -55,7 +65,17 @@
                         $showsOptionalMarker = $field[6] ?? true;
                         $fieldName = str($label)->slug('_')->toString();
                         $isWide = in_array($type, ['textarea', 'file'], true);
-                        $fieldValue = old($fieldName, $beneficiaryRecord?->{$fieldName} ?? ($isEdit ? $editValue : ''));
+                        $agreementFieldMap = [
+                            'agreement_title' => 'title',
+                            'commencement_date' => 'starts_at',
+                            'expiry_date' => 'expires_at',
+                        ];
+                        $agreementAttribute = $agreementFieldMap[$fieldName] ?? $fieldName;
+                        $agreementValue = $agreementRecord?->{$agreementAttribute};
+                        if ($agreementValue instanceof \DateTimeInterface) {
+                            $agreementValue = $agreementValue->format('Y-m-d');
+                        }
+                        $fieldValue = old($fieldName, $beneficiaryRecord?->{$fieldName} ?? $agreementValue ?? ($isEdit ? $editValue : ''));
                     @endphp
                     <label class="flex flex-col gap-2 text-sm font-semibold text-heading {{ $isWide ? 'sm:col-span-2' : '' }}">
                         <span class="inline-flex items-center gap-1">{{ $label }} @if ($isRequired)<span class="text-red-600">*</span>@elseif ($showsOptionalMarker && ! $isPersistentBeneficiary)<span class="font-normal text-body-text">(optional)</span>@endif</span>
@@ -90,15 +110,15 @@
         <section class="rounded-xl border border-border bg-white p-6 shadow-sm sm:p-8">
             <div class="border-b border-border pb-5"><p class="text-xs font-semibold tracking-[0.12em] text-busitema-blue uppercase">Administration &amp; control</p><h2 class="mt-1.5 text-xl font-semibold text-heading">Campus, status, and ownership</h2></div>
             <div class="mt-6 grid gap-5 sm:grid-cols-2">
-                @if ($isPersistentBeneficiary)
-                    <label class="flex flex-col gap-2 text-sm font-semibold text-heading"><span class="inline-flex items-center gap-1">Campus <span class="text-red-600">*</span></span><select class="min-h-11 rounded-lg border border-border bg-white px-3 text-sm font-normal text-heading outline-none focus:border-busitema-blue focus:ring-2 focus:ring-busitema-blue/15" name="campus_id" required><option value="">Select campus</option>@foreach ($campuses ?? [] as $campus)<option value="{{ $campus->id }}" @selected((string) $campus->id === (string) old('campus_id', $beneficiaryRecord?->campus_id))>{{ $campus->name }}</option>@endforeach</select>@error('campus_id')<span class="text-xs font-normal text-red-600">{{ $message }}</span>@enderror</label>
+                @if ($isPersistentBeneficiary || $isPersistentAgreement)
+                    <label class="flex flex-col gap-2 text-sm font-semibold text-heading"><span class="inline-flex items-center gap-1">Campus <span class="text-red-600">*</span></span><select class="min-h-11 rounded-lg border border-border bg-white px-3 text-sm font-normal text-heading outline-none focus:border-busitema-blue focus:ring-2 focus:ring-busitema-blue/15" name="campus_id" required><option value="">Select campus</option>@foreach ($campuses ?? [] as $campus)<option value="{{ $campus->id }}" @selected((string) $campus->id === (string) old('campus_id', $beneficiaryRecord?->campus_id ?? $agreementRecord?->campus_id))>{{ $campus->name }}</option>@endforeach</select>@error('campus_id')<span class="text-xs font-normal text-red-600">{{ $message }}</span>@enderror</label>
                 @else
                     <label class="flex flex-col gap-2 text-sm font-semibold text-heading"><span class="inline-flex items-center gap-1">Campus <span class="text-red-600">*</span></span><select class="min-h-11 rounded-lg border border-border bg-white px-3 text-sm font-normal text-heading outline-none focus:border-busitema-blue focus:ring-2 focus:ring-busitema-blue/15" name="campus" required><option @selected($isEdit && $record['campus'] === 'Main Campus')>Main Campus</option><option @selected($isEdit && $record['campus'] === 'Nagongera Campus')>Nagongera Campus</option><option @selected($isEdit && $record['campus'] === 'Arapai Campus')>Arapai Campus</option><option @selected($isEdit && $record['campus'] === 'Namasagali Campus')>Namasagali Campus</option><option>Mbale Campus</option><option>Pallisa Campus</option></select></label>
                 @endif
-                <label class="flex flex-col gap-2 text-sm font-semibold text-heading"><span class="inline-flex items-center gap-1">Record Status <span class="text-red-600">*</span></span><select class="min-h-11 rounded-lg border border-border bg-white px-3 text-sm font-normal text-heading outline-none focus:border-busitema-blue focus:ring-2 focus:ring-busitema-blue/15" name="record_status" required>@foreach ($design['statusOptions'] as $status)<option @selected($status === old('record_status', $beneficiaryRecord?->record_status ?? ($isEdit ? $record['status'] : '')))>{{ $status }}</option>@endforeach</select>@error('record_status')<span class="text-xs font-normal text-red-600">{{ $message }}</span>@enderror</label>
-                <label class="flex flex-col gap-2 text-sm font-semibold text-heading"><span class="inline-flex items-center gap-1">Responsible Unit</span><select class="min-h-11 rounded-lg border border-border bg-white px-3 text-sm font-normal text-heading outline-none focus:border-busitema-blue focus:ring-2 focus:ring-busitema-blue/15" name="responsible_unit"><option value="">Select responsible unit</option>@foreach (['University Administration', 'Estates Office', 'Directorate of ICT', 'Finance Department', 'Faculty / Campus Office'] as $unit)<option @selected($unit === old('responsible_unit', $beneficiaryRecord?->responsible_unit))>{{ $unit }}</option>@endforeach</select></label>
-                <label class="flex flex-col gap-2 text-sm font-semibold text-heading"><span class="inline-flex items-center gap-1">Record Owner</span><input class="min-h-11 rounded-lg border border-border bg-white px-3 text-sm font-normal text-heading outline-none focus:border-busitema-blue focus:ring-2 focus:ring-busitema-blue/15" type="text" name="record_owner" placeholder="Responsible officer" value="{{ old('record_owner', $beneficiaryRecord?->record_owner ?? ($isEdit ? $record['updatedBy'] : '')) }}"></label>
-                <label class="flex flex-col gap-2 text-sm font-semibold text-heading sm:col-span-2"><span class="inline-flex items-center gap-1">Administrative Notes</span><textarea class="min-h-28 rounded-lg border border-border bg-white px-3 py-3 text-sm font-normal text-heading outline-none placeholder:text-body-text/60 focus:border-busitema-blue focus:ring-2 focus:ring-busitema-blue/15" name="administrative_notes" placeholder="Add approval context, follow-up notes, or handling instructions">{{ old('administrative_notes', $beneficiaryRecord?->administrative_notes) }}</textarea></label>
+                <label class="flex flex-col gap-2 text-sm font-semibold text-heading"><span class="inline-flex items-center gap-1">Record Status <span class="text-red-600">*</span></span><select class="min-h-11 rounded-lg border border-border bg-white px-3 text-sm font-normal text-heading outline-none focus:border-busitema-blue focus:ring-2 focus:ring-busitema-blue/15" name="record_status" required>@foreach ($design['statusOptions'] as $status)<option @selected($status === old('record_status', $beneficiaryRecord?->record_status ?? $agreementRecord?->status ?? ($isEdit ? $record['status'] : 'Draft')))>{{ $status }}</option>@endforeach</select>@error('record_status')<span class="text-xs font-normal text-red-600">{{ $message }}</span>@enderror</label>
+                <label class="flex flex-col gap-2 text-sm font-semibold text-heading"><span class="inline-flex items-center gap-1">Responsible Unit</span><select class="min-h-11 rounded-lg border border-border bg-white px-3 text-sm font-normal text-heading outline-none focus:border-busitema-blue focus:ring-2 focus:ring-busitema-blue/15" name="responsible_unit"><option value="">Select responsible unit</option>@foreach (['University Administration', 'Estates Office', 'Directorate of ICT', 'Finance Department', 'Faculty / Campus Office'] as $unit)<option @selected($unit === old('responsible_unit', $beneficiaryRecord?->responsible_unit ?? $agreementRecord?->responsible_unit))>{{ $unit }}</option>@endforeach</select></label>
+                <label class="flex flex-col gap-2 text-sm font-semibold text-heading"><span class="inline-flex items-center gap-1">Record Owner</span><input class="min-h-11 rounded-lg border border-border bg-white px-3 text-sm font-normal text-heading outline-none focus:border-busitema-blue focus:ring-2 focus:ring-busitema-blue/15" type="text" name="record_owner" placeholder="Responsible officer" value="{{ old('record_owner', $beneficiaryRecord?->record_owner ?? $agreementRecord?->record_owner ?? ($isEdit ? $record['updatedBy'] : '')) }}"></label>
+                <label class="flex flex-col gap-2 text-sm font-semibold text-heading sm:col-span-2"><span class="inline-flex items-center gap-1">Administrative Notes</span><textarea class="min-h-28 rounded-lg border border-border bg-white px-3 py-3 text-sm font-normal text-heading outline-none placeholder:text-body-text/60 focus:border-busitema-blue focus:ring-2 focus:ring-busitema-blue/15" name="administrative_notes" placeholder="Add approval context, follow-up notes, or handling instructions">{{ old('administrative_notes', $beneficiaryRecord?->administrative_notes ?? $agreementRecord?->administrative_notes) }}</textarea></label>
             </div>
         </section>
 
@@ -111,8 +131,8 @@
 
         <div class="flex flex-wrap items-center justify-end gap-3 rounded-xl border border-border bg-white p-4 shadow-sm">
             <a class="inline-flex min-h-11 items-center rounded-lg border border-border px-5 text-sm font-semibold text-busitema-deep-blue transition hover:border-busitema-blue hover:text-busitema-blue" href="{{ route("operations.{$module}.index") }}">Cancel</a>
-            <button class="inline-flex min-h-11 items-center rounded-lg border border-busitema-blue px-5 text-sm font-semibold text-busitema-blue" type="button" @disabled($isPersistentBeneficiary) title="{{ $isPersistentBeneficiary ? 'Draft workflow is not connected yet' : '' }}">Save as draft</button>
-            <button class="inline-flex min-h-11 items-center rounded-lg bg-busitema-gold px-5 text-sm font-semibold text-busitema-navy shadow-sm transition hover:bg-busitema-yellow" type="{{ $canPersist ? 'submit' : 'button' }}">{{ $isEdit ? 'Save changes' : $design['action'] }}</button>
+            <button class="inline-flex min-h-11 items-center rounded-lg border border-busitema-blue px-5 text-sm font-semibold text-busitema-blue" type="{{ $isPersistentAgreement ? 'submit' : 'button' }}" name="intent" value="draft" formnovalidate @disabled($isPersistentBeneficiary) title="{{ $isPersistentBeneficiary ? 'Draft workflow is not connected yet' : '' }}">Save as draft</button>
+            <button class="inline-flex min-h-11 items-center rounded-lg bg-busitema-gold px-5 text-sm font-semibold text-busitema-navy shadow-sm transition hover:bg-busitema-yellow" type="{{ $canPersist ? 'submit' : 'button' }}" name="intent" value="save">{{ $isEdit ? 'Save changes' : $design['action'] }}</button>
         </div>
     </form>
 </div>

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AgreementController;
 use App\Http\Controllers\Api\LocationController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\BeneficiaryController;
@@ -152,11 +153,17 @@ Route::middleware('auth')->group(function (): void {
         }
 
         $operationsModules = [
-            'agreements',
             'inspections',
             'maintenance',
             'documents',
         ];
+
+        Route::get('/agreements', [AgreementController::class, 'index'])->name('operations.agreements.index');
+        Route::get('/agreements/create', [AgreementController::class, 'create'])->name('operations.agreements.create');
+        Route::post('/agreements', [AgreementController::class, 'store'])->name('operations.agreements.store');
+        Route::get('/agreements/{record}/edit', [AgreementController::class, 'edit'])->name('operations.agreements.edit');
+        Route::put('/agreements/{record}', [AgreementController::class, 'update'])->name('operations.agreements.update');
+        Route::get('/agreements/{record}', [AgreementController::class, 'show'])->name('operations.agreements.show');
 
         Route::get('/beneficiaries', [BeneficiaryController::class, 'index'])->name('operations.beneficiaries.index');
         Route::get('/beneficiaries/create', [BeneficiaryController::class, 'create'])->name('operations.beneficiaries.create');

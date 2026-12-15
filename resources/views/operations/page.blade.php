@@ -7,7 +7,7 @@
             'description' => 'Administer university agreements, allocations, approvals, renewals, and terminations across every campus.',
             'filterLabel' => 'Agreement Type',
             'filterOptions' => ['Lease', 'Tenancy', 'Asset Allocation', 'Memorandum of Understanding', 'Licence'],
-            'statusOptions' => ['Draft', 'Awaiting Approval', 'Active', 'Renewal Due', 'Terminated', 'Archived'],
+            'statusOptions' => ['Draft', 'Awaiting Approval', 'Active', 'Renewal Due', 'Terminated'],
             'primaryLabel' => 'Type / Beneficiary',
             'secondaryLabel' => 'Property / Term',
             'summary' => [['Total Agreements', '326', 'University-wide register'], ['Active', '284', 'Currently in force'], ['Awaiting Approval', '18', 'Require administrator action'], ['Renewal Due', '24', 'Within the next 90 days']],
@@ -32,7 +32,7 @@
                 ['Agreement & allocation', [['Agreement Type', 'Commercial Lease'], ['Beneficiary', 'Campus Bookshop Ltd'], ['Asset / Property', 'Main Campus Bookshop Unit'], ['Agreement Term', '01 Jan 2025 – 31 Dec 2026'], ['Consideration', 'UGX 4,800,000 monthly'], ['Approval Route', 'Management Committee → University Secretary']]],
                 ['Renewal & termination', [['Renewal Window', 'Opens 02 Oct 2026'], ['Notice Period', '90 days'], ['Renewal Assessment', 'Not started'], ['Termination Notice', 'None issued'], ['Closure Requirements', 'Clearance, inspection, and final account']]],
             ],
-            'quickActions' => ['Update status', 'Approve agreement', 'Start renewal', 'Start termination', 'Archive record'],
+            'quickActions' => ['Update status', 'Approve agreement', 'Start renewal', 'Start termination'],
         ],
         'beneficiaries' => [
             'title' => 'Tenants / Beneficiaries',
